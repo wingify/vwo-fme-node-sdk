@@ -88,6 +88,7 @@ var FunctionUtil_1 = require("../utils/FunctionUtil");
 var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 var PromiseUtil_1 = require("../utils/PromiseUtil");
 var RuleEvaluationUtil_1 = require("../utils/RuleEvaluationUtil");
+var RetiredFlagUtil_1 = require("../utils/RetiredFlagUtil");
 var DebuggerServiceUtil_1 = require("../utils/DebuggerServiceUtil");
 var DebuggerCategoryEnum_1 = require("../enums/DebuggerCategoryEnum");
 var constants_1 = require("../constants");
@@ -281,7 +282,7 @@ var FlagApi = /** @class */ (function () {
      */
     FlagApi.evaluateFlag = function (featureKey, context, serviceContainer) {
         return __awaiter(this, void 0, void 0, function () {
-            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _a, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _b, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, _c, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, qualifiedHoldoutNames, _d, holdoutPayloads_2, payload, _e, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _f, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, passedRolloutCampaign, variation, payload, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, _g, experimentRules_1, rule, _h, preSegmentationResult, whitelistedObject, updatedDecision, payload, campaign, variation, payload, payload, variationToReturn, variationModel;
+            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _a, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _b, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _c, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, qualifiedHoldoutNames, _d, holdoutPayloads_2, payload, _e, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _f, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, passedRolloutCampaign, variation, payload, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, _g, experimentRules_1, rule, _h, preSegmentationResult, whitelistedObject, updatedDecision, payload, campaign, variation, payload, payload, variationToReturn, variationModel;
             var _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y;
             return __generator(this, function (_z) {
                 switch (_z.label) {
@@ -469,9 +470,11 @@ var FlagApi = /** @class */ (function () {
                         _z.label = 14;
                     case 14:
                         if (!(0, DataTypeUtil_1.isObject)(feature) || feature === undefined) {
+                            isRetiredFlag = (0, RetiredFlagUtil_1.isFeatureFlagRetired)(featureKey, serviceContainer.getSettings());
+                            shouldSendToDacdn = !isRetiredFlag;
                             serviceContainer.getLogManager().errorLog('FEATURE_NOT_FOUND', {
                                 featureKey: featureKey,
-                            }, debugEventProps);
+                            }, debugEventProps, shouldSendToDacdn);
                             // Feature key not found in settings (flag is OFF or not yet created).
                             // No variationShown possible. Send usage tracking call before rejecting.
                             sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget

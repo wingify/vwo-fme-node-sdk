@@ -38,6 +38,7 @@ export declare class SettingsModel {
   private holdouts?;
   private devMode?;
   private isMAU?;
+  private retiredFlagKeys?;
   constructor(settings: SettingsModel);
   getFeatures(): Array<FeatureModel>;
   getCampaigns(): Array<CampaignModel>;
@@ -54,4 +55,24 @@ export declare class SettingsModel {
   getHoldouts(): Array<HoldoutModel>;
   getDevMode(): boolean;
   getIsTrackingUsageEnabled(): boolean;
+  /**
+   * Gets the retired flags mapping containing flag keys and their associated events.
+   * Returns an empty object if no retired flags are configured.
+   *
+   * @returns {Record<string, Array<string>>} Map of retired flag key to associated event names
+   */
+  getRetiredFlagKeys(): Record<string, Array<string>>;
+  /**
+   * Gets all retired flag key names from the retired flags mapping.
+   *
+   * @returns {Array<string>} Array of retired flag key names
+   */
+  getRetiredFlagKeyNames(): Array<string>;
+  /**
+   * Gets all event names from retired flags, flattened into a single array.
+   * Useful for quickly checking if an event belongs to any retired flag.
+   *
+   * @returns {Array<string>} Array of all event names from retired flags (may contain duplicates)
+   */
+  getRetiredEventNames(): Array<string>;
 }

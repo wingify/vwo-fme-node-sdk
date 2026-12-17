@@ -36,6 +36,7 @@ import { getAllExperimentRules, getFeatureFromKey, getSpecificRulesBasedOnType }
 import { buildMessage } from '../utils/LogMessageUtil';
 import { Deferred } from '../utils/PromiseUtil';
 import { evaluateRule } from '../utils/RuleEvaluationUtil';
+import { isFeatureFlagRetired } from '../utils/RetiredFlagUtil';
 import { extractDecisionKeys, sendDebugEventToWingify } from '../utils/DebuggerServiceUtil';
 import { DebuggerCategoryEnum } from '../enums/DebuggerCategoryEnum';
 import { Constants } from '../constants';
@@ -569,12 +570,19 @@ export class FlagApi {
     }
 
     if (!isObject(feature) || feature === undefined) {
+      // Check if this feature flag is intentionally retired (turned OFF)
+      const isRetiredFlag = isFeatureFlagRetired(featureKey, serviceContainer.getSettings());
+
+      // if flag is not in retired flag array, then send to dacdn
+      const shouldSendToDacdn = !isRetiredFlag;
+
       serviceContainer.getLogManager().errorLog(
         'FEATURE_NOT_FOUND',
         {
           featureKey,
         },
         debugEventProps,
+        shouldSendToDacdn,
       );
 
       // Feature key not found in settings (flag is OFF or not yet created).

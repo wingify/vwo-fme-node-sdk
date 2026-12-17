@@ -16,6 +16,7 @@
 import { CampaignModel } from '../campaign/CampaignModel';
 import { FeatureModel } from '../campaign/FeatureModel';
 import { HoldoutModel } from '../campaign/HoldoutModel';
+import { isArray, isObject } from '../../utils/DataTypeUtil';
 
 export class SettingsModel {
   private sK?: string;
@@ -45,6 +46,7 @@ export class SettingsModel {
   private holdouts?: Array<HoldoutModel> = [];
   private devMode?: boolean;
   private isMAU?: boolean;
+  private retiredFlagKeys?: Record<string, Array<string>> = {};
 
   constructor(settings: SettingsModel) {
     this.sdkKey = settings.sK || settings.sdkKey;
@@ -101,6 +103,11 @@ export class SettingsModel {
       holdoutsArray.forEach((holdout) => {
         this.holdouts.push(new HoldoutModel().modelFromDictionary(holdout));
       });
+    }
+
+    // Initialize retired flags mapping when settings provide an object map (flag key → event names)
+    if (isObject((settings as any).retiredFlagKeys)) {
+      this.retiredFlagKeys = (settings as any).retiredFlagKeys as Record<string, Array<string>>;
     }
 
     return this;
@@ -163,5 +170,47 @@ export class SettingsModel {
 
   getIsTrackingUsageEnabled(): boolean {
     return this.isMAU === true;
+  }
+
+  /**
+   * Gets the retired flags mapping containing flag keys and their associated events.
+   * Returns an empty object if no retired flags are configured.
+   *
+   * @returns {Record<string, Array<string>>} Map of retired flag key to associated event names
+   */
+  getRetiredFlagKeys(): Record<string, Array<string>> {
+    return isObject(this.retiredFlagKeys) ? this.retiredFlagKeys : {};
+  }
+
+  /**
+   * Gets all retired flag key names from the retired flags mapping.
+   *
+   * @returns {Array<string>} Array of retired flag key names
+   */
+  getRetiredFlagKeyNames(): Array<string> {
+    const retiredFlagKeysMapping = this.getRetiredFlagKeys();
+
+    // Every key in the map represents an intentionally retired flag
+    return Object.keys(retiredFlagKeysMapping);
+  }
+
+  /**
+   * Gets all event names from retired flags, flattened into a single array.
+   * Useful for quickly checking if an event belongs to any retired flag.
+   *
+   * @returns {Array<string>} Array of all event names from retired flags (may contain duplicates)
+   */
+  getRetiredEventNames(): Array<string> {
+    const retiredFlagKeysMapping = this.getRetiredFlagKeys();
+    const allEventNames: Array<string> = [];
+
+    // Collect events from each flag; skip non-array values so bad settings cannot crash APIs
+    Object.values(retiredFlagKeysMapping).forEach((eventNamesList) => {
+      if (isArray(eventNamesList)) {
+        allEventNames.push(...eventNamesList);
+      }
+    });
+
+    return allEventNames;
   }
 }

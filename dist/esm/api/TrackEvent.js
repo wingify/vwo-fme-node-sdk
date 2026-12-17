@@ -16,6 +16,7 @@
 import { ApiEnum } from '../enums/ApiEnum.js';
 import { doesEventBelongToAnyFeature, doesEventBelongToAnyHoldout } from '../utils/FunctionUtil.js';
 import { getEventsBaseProperties, getTrackGoalPayloadData, sendPostApiRequest } from '../utils/NetworkUtil.js';
+import { isEventFromRetiredFlag } from '../utils/RetiredFlagUtil.js';
 export class TrackApi {
     /**
      * Implementation of the track method to handle event tracking.
@@ -36,10 +37,16 @@ export class TrackApi {
             serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
             return { [eventName]: true };
         }
+        // check if this event belongs to a retired feature flag
+        const isRetiredEvent = isEventFromRetiredFlag(eventName, serviceContainer.getSettings());
+        // determine whether to send error to dacdn
+        // case 1: Events from retired flags: suppress sending to dacdn (local log only)
+        // case 2: Events never linked to any flag: send to dacdn (potential code issue)
+        const shouldSendToDacdn = !isRetiredEvent;
         // Log an error if the event does not exist
         serviceContainer.getLogManager().errorLog('EVENT_NOT_FOUND', {
             eventName,
-        }, { an: ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() });
+        }, { an: ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() }, shouldSendToDacdn);
         return { [eventName]: false };
     }
 }

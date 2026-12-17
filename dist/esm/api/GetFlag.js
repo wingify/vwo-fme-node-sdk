@@ -29,6 +29,7 @@ import { getAllExperimentRules, getFeatureFromKey, getSpecificRulesBasedOnType }
 import { buildMessage } from '../utils/LogMessageUtil.js';
 import { Deferred } from '../utils/PromiseUtil.js';
 import { evaluateRule } from '../utils/RuleEvaluationUtil.js';
+import { isFeatureFlagRetired } from '../utils/RetiredFlagUtil.js';
 import { extractDecisionKeys, sendDebugEventToWingify } from '../utils/DebuggerServiceUtil.js';
 import { DebuggerCategoryEnum } from '../enums/DebuggerCategoryEnum.js';
 import { Constants } from '../constants/index.js';
@@ -398,9 +399,13 @@ export class FlagApi {
             }
         }
         if (!isObject(feature) || feature === undefined) {
+            // Check if this feature flag is intentionally retired (turned OFF)
+            const isRetiredFlag = isFeatureFlagRetired(featureKey, serviceContainer.getSettings());
+            // if flag is not in retired flag array, then send to dacdn
+            const shouldSendToDacdn = !isRetiredFlag;
             serviceContainer.getLogManager().errorLog('FEATURE_NOT_FOUND', {
                 featureKey,
-            }, debugEventProps);
+            }, debugEventProps, shouldSendToDacdn);
             // Feature key not found in settings (flag is OFF or not yet created).
             // No variationShown possible. Send usage tracking call before rejecting.
             sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget

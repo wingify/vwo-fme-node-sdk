@@ -18,6 +18,7 @@ import { ContextModel } from '../models/user/ContextModel';
 import { dynamic } from '../types/Common';
 import { doesEventBelongToAnyFeature, doesEventBelongToAnyHoldout } from '../utils/FunctionUtil';
 import { getEventsBaseProperties, getTrackGoalPayloadData, sendPostApiRequest } from '../utils/NetworkUtil';
+import { isEventFromRetiredFlag } from '../utils/RetiredFlagUtil';
 import { ServiceContainer } from '../services/ServiceContainer';
 
 interface ITrack {
@@ -64,6 +65,14 @@ export class TrackApi implements ITrack {
 
       return { [eventName]: true };
     }
+    // check if this event belongs to a retired feature flag
+    const isRetiredEvent = isEventFromRetiredFlag(eventName, serviceContainer.getSettings());
+
+    // determine whether to send error to dacdn
+    // case 1: Events from retired flags: suppress sending to dacdn (local log only)
+    // case 2: Events never linked to any flag: send to dacdn (potential code issue)
+    const shouldSendToDacdn = !isRetiredEvent;
+
     // Log an error if the event does not exist
     serviceContainer.getLogManager().errorLog(
       'EVENT_NOT_FOUND',
@@ -71,6 +80,7 @@ export class TrackApi implements ITrack {
         eventName,
       },
       { an: ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() },
+      shouldSendToDacdn,
     );
 
     return { [eventName]: false };

@@ -134,6 +134,7 @@ export class SettingsSchema {
       groups: optional(object()),
       campaignGroups: optional(object()),
       collectionPrefix: optional(string()),
+      retiredFlagKeys: optional(object()),
       sampling: optional(
         object({
           usage: optional(runtimeSamplingSchema),

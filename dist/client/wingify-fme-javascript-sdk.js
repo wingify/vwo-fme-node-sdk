@@ -1,5 +1,5 @@
 /*!
- * vwo-fme-javascript-sdk - v1.90.1
+ * vwo-fme-javascript-sdk - v1.95.0
  * URL - https://github.com/wingify/vwo-fme-javascript-sdk
  *
  * Copyright 2024-2026 Wingify Software Pvt. Ltd.
@@ -46,7 +46,7 @@ return /******/ (() => { // webpackBootstrap
 /***/ ((module) => {
 
 module.exports = {
-  version: "1.90.1"
+  version: "1.95.0"
 };
 
 /***/ }),
@@ -2052,6 +2052,7 @@ var FunctionUtil_1 = __webpack_require__(/*! ../utils/FunctionUtil */ "./lib/uti
 var LogMessageUtil_1 = __webpack_require__(/*! ../utils/LogMessageUtil */ "./lib/utils/LogMessageUtil.ts");
 var PromiseUtil_1 = __webpack_require__(/*! ../utils/PromiseUtil */ "./lib/utils/PromiseUtil.ts");
 var RuleEvaluationUtil_1 = __webpack_require__(/*! ../utils/RuleEvaluationUtil */ "./lib/utils/RuleEvaluationUtil.ts");
+var RetiredFlagUtil_1 = __webpack_require__(/*! ../utils/RetiredFlagUtil */ "./lib/utils/RetiredFlagUtil.ts");
 var DebuggerServiceUtil_1 = __webpack_require__(/*! ../utils/DebuggerServiceUtil */ "./lib/utils/DebuggerServiceUtil.ts");
 var DebuggerCategoryEnum_1 = __webpack_require__(/*! ../enums/DebuggerCategoryEnum */ "./lib/enums/DebuggerCategoryEnum.ts");
 var constants_1 = __webpack_require__(/*! ../constants */ "./lib/constants/index.ts");
@@ -2245,7 +2246,7 @@ var FlagApi = /** @class */ (function () {
      */
     FlagApi.evaluateFlag = function (featureKey, context, serviceContainer) {
         return __awaiter(this, void 0, void 0, function () {
-            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _a, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _b, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, _c, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, qualifiedHoldoutNames, _d, holdoutPayloads_2, payload, _e, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _f, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, passedRolloutCampaign, variation, payload, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, _g, experimentRules_1, rule, _h, preSegmentationResult, whitelistedObject, updatedDecision, payload, campaign, variation, payload, payload, variationToReturn, variationModel;
+            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _a, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _b, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _c, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, qualifiedHoldoutNames, _d, holdoutPayloads_2, payload, _e, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _f, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, passedRolloutCampaign, variation, payload, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, _g, experimentRules_1, rule, _h, preSegmentationResult, whitelistedObject, updatedDecision, payload, campaign, variation, payload, payload, variationToReturn, variationModel;
             var _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y;
             return __generator(this, function (_z) {
                 switch (_z.label) {
@@ -2433,9 +2434,11 @@ var FlagApi = /** @class */ (function () {
                         _z.label = 14;
                     case 14:
                         if (!(0, DataTypeUtil_1.isObject)(feature) || feature === undefined) {
+                            isRetiredFlag = (0, RetiredFlagUtil_1.isFeatureFlagRetired)(featureKey, serviceContainer.getSettings());
+                            shouldSendToDacdn = !isRetiredFlag;
                             serviceContainer.getLogManager().errorLog('FEATURE_NOT_FOUND', {
                                 featureKey: featureKey,
-                            }, debugEventProps);
+                            }, debugEventProps, shouldSendToDacdn);
                             // Feature key not found in settings (flag is OFF or not yet created).
                             // No variationShown possible. Send usage tracking call before rejecting.
                             sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget
@@ -3519,6 +3522,7 @@ exports.TrackApi = void 0;
 var ApiEnum_1 = __webpack_require__(/*! ../enums/ApiEnum */ "./lib/enums/ApiEnum.ts");
 var FunctionUtil_1 = __webpack_require__(/*! ../utils/FunctionUtil */ "./lib/utils/FunctionUtil.ts");
 var NetworkUtil_1 = __webpack_require__(/*! ../utils/NetworkUtil */ "./lib/utils/NetworkUtil.ts");
+var RetiredFlagUtil_1 = __webpack_require__(/*! ../utils/RetiredFlagUtil */ "./lib/utils/RetiredFlagUtil.ts");
 var TrackApi = /** @class */ (function () {
     function TrackApi() {
     }
@@ -3528,6 +3532,7 @@ var TrackApi = /** @class */ (function () {
      */
     TrackApi.prototype.track = function (serviceContainer, eventName, context, eventProperties) {
         return __awaiter(this, void 0, void 0, function () {
+            var isRetiredEvent, shouldSendToDacdn;
             var _a, _b;
             return __generator(this, function (_c) {
                 switch (_c.label) {
@@ -3548,10 +3553,12 @@ var TrackApi = /** @class */ (function () {
                         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
                         return [2 /*return*/, (_a = {}, _a[eventName] = true, _a)];
                     case 4:
+                        isRetiredEvent = (0, RetiredFlagUtil_1.isEventFromRetiredFlag)(eventName, serviceContainer.getSettings());
+                        shouldSendToDacdn = !isRetiredEvent;
                         // Log an error if the event does not exist
                         serviceContainer.getLogManager().errorLog('EVENT_NOT_FOUND', {
                             eventName: eventName,
-                        }, { an: ApiEnum_1.ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() });
+                        }, { an: ApiEnum_1.ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() }, shouldSendToDacdn);
                         return [2 /*return*/, (_b = {}, _b[eventName] = false, _b)];
                 }
             });
@@ -5310,6 +5317,7 @@ var SettingsSchema = /** @class */ (function () {
             groups: (0, superstruct_1.optional)((0, superstruct_1.object)()),
             campaignGroups: (0, superstruct_1.optional)((0, superstruct_1.object)()),
             collectionPrefix: (0, superstruct_1.optional)((0, superstruct_1.string)()),
+            retiredFlagKeys: (0, superstruct_1.optional)((0, superstruct_1.object)()),
             sampling: (0, superstruct_1.optional)((0, superstruct_1.object)({
                 usage: (0, superstruct_1.optional)(runtimeSamplingSchema),
                 debug: (0, superstruct_1.optional)(runtimeSamplingSchema),
@@ -5365,6 +5373,7 @@ exports.SettingsModel = void 0;
 var CampaignModel_1 = __webpack_require__(/*! ../campaign/CampaignModel */ "./lib/models/campaign/CampaignModel.ts");
 var FeatureModel_1 = __webpack_require__(/*! ../campaign/FeatureModel */ "./lib/models/campaign/FeatureModel.ts");
 var HoldoutModel_1 = __webpack_require__(/*! ../campaign/HoldoutModel */ "./lib/models/campaign/HoldoutModel.ts");
+var DataTypeUtil_1 = __webpack_require__(/*! ../../utils/DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
 var SettingsModel = /** @class */ (function () {
     function SettingsModel(settings) {
         var _this = this;
@@ -5377,6 +5386,7 @@ var SettingsModel = /** @class */ (function () {
         this.groups = {};
         this.g = {};
         this.holdouts = [];
+        this.retiredFlagKeys = {};
         this.sdkKey = settings.sK || settings.sdkKey;
         this.accountId = settings.a || settings.accountId;
         this.version = settings.v || settings.version;
@@ -5420,6 +5430,10 @@ var SettingsModel = /** @class */ (function () {
             holdoutsArray.forEach(function (holdout) {
                 _this.holdouts.push(new HoldoutModel_1.HoldoutModel().modelFromDictionary(holdout));
             });
+        }
+        // Initialize retired flags mapping when settings provide an object map (flag key → event names)
+        if ((0, DataTypeUtil_1.isObject)(settings.retiredFlagKeys)) {
+            this.retiredFlagKeys = settings.retiredFlagKeys;
         }
         return this;
     }
@@ -5467,6 +5481,42 @@ var SettingsModel = /** @class */ (function () {
     };
     SettingsModel.prototype.getIsTrackingUsageEnabled = function () {
         return this.isMAU === true;
+    };
+    /**
+     * Gets the retired flags mapping containing flag keys and their associated events.
+     * Returns an empty object if no retired flags are configured.
+     *
+     * @returns {Record<string, Array<string>>} Map of retired flag key to associated event names
+     */
+    SettingsModel.prototype.getRetiredFlagKeys = function () {
+        return (0, DataTypeUtil_1.isObject)(this.retiredFlagKeys) ? this.retiredFlagKeys : {};
+    };
+    /**
+     * Gets all retired flag key names from the retired flags mapping.
+     *
+     * @returns {Array<string>} Array of retired flag key names
+     */
+    SettingsModel.prototype.getRetiredFlagKeyNames = function () {
+        var retiredFlagKeysMapping = this.getRetiredFlagKeys();
+        // Every key in the map represents an intentionally retired flag
+        return Object.keys(retiredFlagKeysMapping);
+    };
+    /**
+     * Gets all event names from retired flags, flattened into a single array.
+     * Useful for quickly checking if an event belongs to any retired flag.
+     *
+     * @returns {Array<string>} Array of all event names from retired flags (may contain duplicates)
+     */
+    SettingsModel.prototype.getRetiredEventNames = function () {
+        var retiredFlagKeysMapping = this.getRetiredFlagKeys();
+        var allEventNames = [];
+        // Collect events from each flag; skip non-array values so bad settings cannot crash APIs
+        Object.values(retiredFlagKeysMapping).forEach(function (eventNamesList) {
+            if ((0, DataTypeUtil_1.isArray)(eventNamesList)) {
+                allEventNames.push.apply(allEventNames, eventNamesList);
+            }
+        });
+        return allEventNames;
     };
     return SettingsModel;
 }());
@@ -18070,6 +18120,81 @@ function resolvePulsePreSegmentationIdentity(context, pulseVisitorUuid, converte
         logError((0, LogMessageUtil_1.buildMessage)(log_messages_1.ErrorLogMessagesEnum.PULSE_PRE_SEGMENTATION_FE_USER_MISMATCH));
     }
     return safeContext;
+}
+
+
+/***/ }),
+
+/***/ "./lib/utils/RetiredFlagUtil.ts":
+/*!**************************************!*\
+  !*** ./lib/utils/RetiredFlagUtil.ts ***!
+  \**************************************/
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.isFeatureFlagRetired = isFeatureFlagRetired;
+exports.isEventFromRetiredFlag = isEventFromRetiredFlag;
+var DataTypeUtil_1 = __webpack_require__(/*! ./DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
+/**
+ * Checks if a feature flag key is in the retired flags list.
+ * Used to suppress FEATURE_NOT_FOUND errors for intentionally retired flags.
+ *
+ * @param featureKey - The feature flag key to check
+ * @param settings - The settings model containing retired flags configuration
+ * @returns {boolean} True if the flag is retired, false otherwise
+ */
+function isFeatureFlagRetired(featureKey, settings) {
+    var _a, _b;
+    // Reject non-string keys early
+    if (!(0, DataTypeUtil_1.isString)(featureKey)) {
+        return false;
+    }
+    // get retired flag key names from settings (always returns an object)
+    var retiredFlagKeysMapping = (_b = (_a = settings === null || settings === void 0 ? void 0 : settings.getRetiredFlagKeys) === null || _a === void 0 ? void 0 : _a.call(settings)) !== null && _b !== void 0 ? _b : {};
+    // Absent or invalid mapping means nothing is retired
+    if (!(0, DataTypeUtil_1.isObject)(retiredFlagKeysMapping)) {
+        return false;
+    }
+    // Presence of the key on the map marks the flag as intentionally retired
+    var hasRetiredFlagKey = Object.prototype.hasOwnProperty.call(retiredFlagKeysMapping, featureKey);
+    return hasRetiredFlagKey;
+}
+/**
+ * Checks if an event name belongs to any retired feature flag.
+ * Used to suppress EVENT_NOT_FOUND errors for events from retired flags.
+ *
+ * @param eventName - The event name to check
+ * @param settings - The settings model containing retired flags configuration
+ * @returns {boolean} True if the event belongs to a retired flag, false otherwise
+ */
+function isEventFromRetiredFlag(eventName, settings) {
+    var _a, _b;
+    // Reject non-string event names early
+    if (!(0, DataTypeUtil_1.isString)(eventName)) {
+        return false;
+    }
+    // Flattened list of all events attached to retired flags
+    var retiredEventNames = (_b = (_a = settings === null || settings === void 0 ? void 0 : settings.getRetiredEventNames) === null || _a === void 0 ? void 0 : _a.call(settings)) !== null && _b !== void 0 ? _b : [];
+    // Match against events collected from valid event arrays on the mapping
+    var isRetiredEvent = retiredEventNames.includes(eventName);
+    return isRetiredEvent;
 }
 
 

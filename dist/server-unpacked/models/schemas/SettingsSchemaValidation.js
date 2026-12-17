@@ -113,6 +113,7 @@ var SettingsSchema = /** @class */ (function () {
             groups: (0, superstruct_1.optional)((0, superstruct_1.object)()),
             campaignGroups: (0, superstruct_1.optional)((0, superstruct_1.object)()),
             collectionPrefix: (0, superstruct_1.optional)((0, superstruct_1.string)()),
+            retiredFlagKeys: (0, superstruct_1.optional)((0, superstruct_1.object)()),
             sampling: (0, superstruct_1.optional)((0, superstruct_1.object)({
                 usage: (0, superstruct_1.optional)(runtimeSamplingSchema),
                 debug: (0, superstruct_1.optional)(runtimeSamplingSchema),

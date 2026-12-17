@@ -55,6 +55,7 @@ exports.TrackApi = void 0;
 var ApiEnum_1 = require("../enums/ApiEnum");
 var FunctionUtil_1 = require("../utils/FunctionUtil");
 var NetworkUtil_1 = require("../utils/NetworkUtil");
+var RetiredFlagUtil_1 = require("../utils/RetiredFlagUtil");
 var TrackApi = /** @class */ (function () {
     function TrackApi() {
     }
@@ -64,6 +65,7 @@ var TrackApi = /** @class */ (function () {
      */
     TrackApi.prototype.track = function (serviceContainer, eventName, context, eventProperties) {
         return __awaiter(this, void 0, void 0, function () {
+            var isRetiredEvent, shouldSendToDacdn;
             var _a, _b;
             return __generator(this, function (_c) {
                 switch (_c.label) {
@@ -84,10 +86,12 @@ var TrackApi = /** @class */ (function () {
                         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
                         return [2 /*return*/, (_a = {}, _a[eventName] = true, _a)];
                     case 4:
+                        isRetiredEvent = (0, RetiredFlagUtil_1.isEventFromRetiredFlag)(eventName, serviceContainer.getSettings());
+                        shouldSendToDacdn = !isRetiredEvent;
                         // Log an error if the event does not exist
                         serviceContainer.getLogManager().errorLog('EVENT_NOT_FOUND', {
                             eventName: eventName,
-                        }, { an: ApiEnum_1.ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() });
+                        }, { an: ApiEnum_1.ApiEnum.TRACK_EVENT, uuid: context.getUuid(), sId: context.getSessionId() }, shouldSendToDacdn);
                         return [2 /*return*/, (_b = {}, _b[eventName] = false, _b)];
                 }
             });

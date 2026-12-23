@@ -63,6 +63,7 @@ var PlatformEnum_1 = require("./enums/PlatformEnum");
 var ApiEnum_1 = require("./enums/ApiEnum");
 var FunctionUtil_1 = require("./utils/FunctionUtil");
 var constants_1 = require("./constants");
+var SDKMetaUtil_1 = require("./utils/SDKMetaUtil");
 var Wingify = /** @class */ (function () {
     /**
      * Constructor for the Wingify class.
@@ -82,6 +83,8 @@ var Wingify = /** @class */ (function () {
     Wingify.setInstance = function (options) {
         var _this = this;
         var startTimeForInit = Date.now();
+        // Set sn/sv before settings or init events. Wrappers can pass sdkMeta; Node/JS keep their own defaults.
+        new SDKMetaUtil_1.SDKMetaUtil(options);
         var optionsWingifyBuilder = (options === null || options === void 0 ? void 0 : options.wingifyBuilder) || (options === null || options === void 0 ? void 0 : options.vwoBuilder);
         this.wingifyBuilder = optionsWingifyBuilder || new WingifyBuilder_1.WingifyBuilder(options);
         this.instance = this.wingifyBuilder

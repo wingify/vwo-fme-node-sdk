@@ -66,11 +66,7 @@ export interface IWingifyClient {
   isAliasingEnabled: boolean;
 
   getFlag(featureKey: string, context: Record<string, any>): Promise<Flag>;
-  getFlags(
-    flagNames: string[] | null | undefined,
-    context: Record<string, any>,
-    shouldSendTrackingCalls?: boolean,
-  ): Promise<Record<string, Flag>>;
+  getFlags(flagNames: string[] | null | undefined, context: Record<string, any>): Promise<Record<string, Flag>>;
   fetchFlags(flagNames: string[] | null | undefined, context: Record<string, any>): Promise<Record<string, Flag>>;
   trackEvent(
     eventName: string,
@@ -387,19 +383,28 @@ export class WingifyClient implements IWingifyClient {
 
   /**
    * Evaluates multiple feature flags for a user and returns them keyed by feature key.
+   * Impression and debugger calls are always sent, matching getFlag.
    *
    * @param flagNames - Feature keys to evaluate, or null/empty to evaluate all settings features.
    * @param context - User context; must include a valid user id.
-   * @param shouldSendTrackingCalls - When false, drops impression and debugger calls instead of deferring them.
    * @returns {Promise<Record<string, Flag>>} Evaluated flags keyed by feature key.
    */
-  async getFlags(
-    flagNames: string[] | null | undefined,
-    context: Record<string, any>,
-    shouldSendTrackingCalls = true,
-  ): Promise<Record<string, Flag>> {
-    // Legacy third argument drops impressions. fetchFlags defers them instead.
-    return this.evaluateFlags(flagNames, context, ApiEnum.GET_FLAGS, shouldSendTrackingCalls, true, true);
+  async getFlags(flagNames: string[] | null | undefined, context: Record<string, any>): Promise<Record<string, Flag>> {
+    // Public getFlags always sends tracking. Extra caller arguments are ignored.
+    const shouldSendTrackingCalls = true;
+    // MAU stays enabled for getFlags, matching the previous public default.
+    const shouldSendMAU = true;
+    // Legacy suppression stays on so getFlags keeps the immediate-dispatch path.
+    const shouldApplyLegacySuppression = true;
+
+    return this.evaluateFlags(
+      flagNames,
+      context,
+      ApiEnum.GET_FLAGS,
+      shouldSendTrackingCalls,
+      shouldSendMAU,
+      shouldApplyLegacySuppression,
+    );
   }
 
   /**

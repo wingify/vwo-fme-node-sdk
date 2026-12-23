@@ -25,6 +25,7 @@ import { PlatformEnum } from './enums/PlatformEnum';
 import { ApiEnum } from './enums/ApiEnum';
 import { getFormattedErrorMessage } from './utils/FunctionUtil';
 import { Constants } from './constants';
+import { SDKMetaUtil } from './utils/SDKMetaUtil';
 
 export class Wingify {
   private static wingifyBuilder: WingifyBuilder;
@@ -48,6 +49,8 @@ export class Wingify {
    */
   private static setInstance(options: IWingifyOptions): Promise<IWingifyClient> {
     const startTimeForInit = Date.now();
+    // Set sn/sv before settings or init events. Wrappers can pass sdkMeta; Node/JS keep their own defaults.
+    new SDKMetaUtil(options);
     const optionsWingifyBuilder: any = options?.wingifyBuilder || options?.vwoBuilder;
     this.wingifyBuilder = optionsWingifyBuilder || new WingifyBuilder(options);
 

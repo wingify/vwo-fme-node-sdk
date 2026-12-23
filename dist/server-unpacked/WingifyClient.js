@@ -329,18 +329,20 @@ var WingifyClient = /** @class */ (function () {
     };
     /**
      * Evaluates multiple feature flags for a user and returns them keyed by feature key.
+     * Impression and debugger calls are always sent, matching getFlag.
      *
      * @param flagNames - Feature keys to evaluate, or null/empty to evaluate all settings features.
      * @param context - User context; must include a valid user id.
-     * @param shouldSendTrackingCalls - When false, drops impression and debugger calls instead of deferring them.
      * @returns {Promise<Record<string, Flag>>} Evaluated flags keyed by feature key.
      */
-    WingifyClient.prototype.getFlags = function (flagNames_1, context_1) {
-        return __awaiter(this, arguments, void 0, function (flagNames, context, shouldSendTrackingCalls) {
-            if (shouldSendTrackingCalls === void 0) { shouldSendTrackingCalls = true; }
+    WingifyClient.prototype.getFlags = function (flagNames, context) {
+        return __awaiter(this, void 0, void 0, function () {
+            var shouldSendTrackingCalls, shouldSendMAU, shouldApplyLegacySuppression;
             return __generator(this, function (_a) {
-                // Legacy third argument drops impressions. fetchFlags defers them instead.
-                return [2 /*return*/, this.evaluateFlags(flagNames, context, ApiEnum_1.ApiEnum.GET_FLAGS, shouldSendTrackingCalls, true, true)];
+                shouldSendTrackingCalls = true;
+                shouldSendMAU = true;
+                shouldApplyLegacySuppression = true;
+                return [2 /*return*/, this.evaluateFlags(flagNames, context, ApiEnum_1.ApiEnum.GET_FLAGS, shouldSendTrackingCalls, shouldSendMAU, shouldApplyLegacySuppression)];
             });
         });
     };

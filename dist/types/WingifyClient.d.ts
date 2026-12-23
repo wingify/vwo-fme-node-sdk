@@ -28,11 +28,7 @@ export interface IWingifyClient {
   settingsFetchTime: number | undefined;
   isAliasingEnabled: boolean;
   getFlag(featureKey: string, context: Record<string, any>): Promise<Flag>;
-  getFlags(
-    flagNames: string[] | null | undefined,
-    context: Record<string, any>,
-    shouldSendTrackingCalls?: boolean,
-  ): Promise<Record<string, Flag>>;
+  getFlags(flagNames: string[] | null | undefined, context: Record<string, any>): Promise<Record<string, Flag>>;
   fetchFlags(flagNames: string[] | null | undefined, context: Record<string, any>): Promise<Record<string, Flag>>;
   trackEvent(
     eventName: string,
@@ -93,17 +89,13 @@ export declare class WingifyClient implements IWingifyClient {
   getFlag(featureKey: string, context: Record<string, any>): Promise<Flag>;
   /**
    * Evaluates multiple feature flags for a user and returns them keyed by feature key.
+   * Impression and debugger calls are always sent, matching getFlag.
    *
    * @param flagNames - Feature keys to evaluate, or null/empty to evaluate all settings features.
    * @param context - User context; must include a valid user id.
-   * @param shouldSendTrackingCalls - When false, drops impression and debugger calls instead of deferring them.
    * @returns {Promise<Record<string, Flag>>} Evaluated flags keyed by feature key.
    */
-  getFlags(
-    flagNames: string[] | null | undefined,
-    context: Record<string, any>,
-    shouldSendTrackingCalls?: boolean,
-  ): Promise<Record<string, Flag>>;
+  getFlags(flagNames: string[] | null | undefined, context: Record<string, any>): Promise<Record<string, Flag>>;
   /**
    * Evaluates multiple feature flags without sending impression or debugger calls.
    * MAU usage tracking (`vwo_feTrackUsage`) is still sent when enabled for the account.

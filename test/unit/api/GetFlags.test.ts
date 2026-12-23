@@ -291,3 +291,74 @@ describe('WingifyClient.getFlags panic guard', () => {
     expect(flags.feature2.isEnabled()).toBe(false);
   });
 });
+
+// Public getFlags always sends tracking. A leftover third argument must not suppress impressions.
+describe('WingifyClient.getFlags tracking contract', () => {
+  let serviceContainer: ServiceContainer;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+    serviceContainer = createTestServiceContainer();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  /**
+   * Builds a client stub that can run getFlags without full SDK init.
+   *
+   * @returns WingifyClient instance wired to the shared test ServiceContainer.
+   */
+  function createGetFlagsClient(): WingifyClient {
+    // Avoid full constructor (settings service / init events); only exercise getFlags.
+    const client = Object.create(WingifyClient.prototype) as WingifyClient;
+    client.serviceContainer = serviceContainer;
+    client.isSettingsValid = true;
+    client.isAliasingEnabled = false;
+    client.options = {} as any;
+    jest.spyOn(client as any, 'getUUIDFromContext').mockReturnValue('uuid-1');
+    return client;
+  }
+
+  it('always asks GetFlagsApi to send tracking calls', async () => {
+    const expectedFlags = { feature1: new Flag(true, 1, 'uuid-1', {} as any) };
+    const getFlagsApiSpy = jest.spyOn(GetFlagsApi, 'get').mockResolvedValue(expectedFlags);
+    const client = createGetFlagsClient();
+
+    const flags = await client.getFlags(['feature1'], { id: 'user-1', customVariables: {} });
+
+    // Public getFlags must keep impressions on: tracking true, MAU true, legacy suppression true.
+    expect(getFlagsApiSpy).toHaveBeenCalledWith(
+      ['feature1'],
+      expect.objectContaining({ id: 'user-1' }),
+      serviceContainer,
+      client.options,
+      true,
+      true,
+      true,
+    );
+    expect(flags).toBe(expectedFlags);
+  });
+
+  it('ignores a third argument that tries to suppress tracking', async () => {
+    const expectedFlags = { feature1: new Flag(true, 1, 'uuid-1', {} as any) };
+    const getFlagsApiSpy = jest.spyOn(GetFlagsApi, 'get').mockResolvedValue(expectedFlags);
+    const client = createGetFlagsClient();
+
+    // JS callers can still pass extra arguments; getFlags must not honor them.
+    const flags = await (client.getFlags as any)(['feature1'], { id: 'user-1', customVariables: {} }, false);
+
+    expect(getFlagsApiSpy).toHaveBeenCalledWith(
+      ['feature1'],
+      expect.objectContaining({ id: 'user-1' }),
+      serviceContainer,
+      client.options,
+      true,
+      true,
+      true,
+    );
+    expect(flags).toBe(expectedFlags);
+  });
+});

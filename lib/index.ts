@@ -23,10 +23,12 @@ import { IWingifyContextModel as IVWOContextModel } from './models/user/ContextM
 import { Flag } from './api/GetFlag';
 import { getUUID } from './utils/UuidUtil';
 import { NetworkTransportModeEnum } from './enums/NetworkTransportModeEnum';
+import { SdkStatus } from './models/SdkStatus';
+import { SdkStatusCodeEnum } from './enums/SdkStatusCodeEnum';
 
 export { init, onInit } from './VWO';
 export { LogLevelEnum, Connector as StorageConnector, ISettingsData };
-export { IVWOOptions, IVWOClient, IVWOContextModel, Flag, getUUID };
+export { IVWOOptions, IVWOClient, IVWOContextModel, Flag, getUUID, SdkStatus, SdkStatusCodeEnum };
 export { ClientStorageOptions } from './packages/storage/connectors/BrowserStorageConnector';
 export { IRetryConfig } from './packages/network-layer/client/NetworkClient';
 export { NetworkTransportModeEnum };

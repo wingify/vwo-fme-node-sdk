@@ -54,9 +54,10 @@ export declare class SettingsService implements ISettingsService {
   normalizeSettings(settings: Record<any, any>): Record<any, any>;
   fetchSettings(isViaWebhook?: boolean, apiName?: ApiEnum): Promise<Record<any, any>>;
   /**
-     * Gets the settings, fetching them if not cached from storage or server.
-     s* @returns {Promise<Record<any, any>>} A promise that resolves to the settings.
-     */
+   * Gets the settings, fetching them if not cached from storage or server.
+   * Resolves to an empty object when settings cannot be fetched or fail schema validation.
+   * @returns {Promise<Record<any, any>>} A promise that resolves to the settings.
+   */
   getSettings(): Promise<Record<any, any>>;
 }
 export {};

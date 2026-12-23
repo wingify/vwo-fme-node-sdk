@@ -22,7 +22,9 @@ import { PlatformEnum } from './enums/PlatformEnum.js';
 import { ApiEnum } from './enums/ApiEnum.js';
 import { getFormattedErrorMessage } from './utils/FunctionUtil.js';
 import { Constants } from './constants/index.js';
+import { notifySdkStatus } from './models/SdkStatus.js';
 import { SDKMetaUtil } from './utils/SDKMetaUtil.js';
+import { SdkStatusCodeEnum } from './enums/SdkStatusCodeEnum.js';
 export class Wingify {
     /**
      * Constructor for the Wingify class.
@@ -44,8 +46,10 @@ export class Wingify {
         // Set sn/sv before settings or init events. Wrappers can pass sdkMeta; Node/JS keep their own defaults.
         new SDKMetaUtil(options);
         const optionsWingifyBuilder = options?.wingifyBuilder || options?.vwoBuilder;
-        this.wingifyBuilder = optionsWingifyBuilder || new WingifyBuilder(options);
-        this.instance = this.wingifyBuilder
+        // Keep this builder in a local var so a second init() cannot swap it while we wait for settings.
+        const builder = optionsWingifyBuilder || new WingifyBuilder(options);
+        this.wingifyBuilder = builder;
+        this.instance = builder
             .setLogger() // Sets up logging for debugging and monitoring.
             .setSettingsService() // Sets the settings service for configuration management.
             .setStorage() // Configures storage for data persistence.
@@ -54,13 +58,13 @@ export class Wingify {
             .initPolling() // Starts polling mechanism for regular updates.
             .initBatching(); // Initializes usage statistics for the SDK.
         // .setAnalyticsCallback() // Sets up analytics callback for data analysis.
-        this.wingifyBuilder.getSettingsService().startTimeForInit = startTimeForInit;
+        builder.getSettingsService().startTimeForInit = startTimeForInit;
         if (options?.settings) {
-            this.wingifyBuilder.getSettingsService().isSettingsProvidedInInit = true;
-            return Promise.resolve(this.wingifyBuilder.build(options.settings));
+            builder.getSettingsService().isSettingsProvidedInInit = true;
+            return Promise.resolve(builder.build(options.settings));
         }
-        return this.wingifyBuilder.getSettings().then((settings) => {
-            return this.wingifyBuilder.build(settings); // Builds the Wingify instance with the fetched settings.
+        return builder.getSettings().then((settings) => {
+            return builder.build(settings); // Builds the Wingify instance with the fetched settings.
         });
     }
     /**
@@ -73,7 +77,8 @@ export class Wingify {
 }
 let _global = {};
 /**
- * Initializes a new instance of Wingify with the provided options.
+ * Starts the SDK and returns the client.
+ * If you pass onStatus, it is called for init, panic, and shutdown lifecycle updates, including SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED, SDK_TURNED_OFF, SDK_SHUTTING_DOWN, SDK_SHUTDOWN, and SDK_SHUTDOWN_FAILED.
  * @param options Configuration options for the Wingify instance.
  * @property {string} sdkKey - The SDK key for the Wingify account.
  * @property {string} accountId - The account ID for the Wingify account.
@@ -85,6 +90,9 @@ let _global = {};
 export async function init(options) {
     const apiName = ApiEnum.INIT;
     const date = new Date().toISOString();
+    const onStatus = options?.onStatus;
+    // Start has begun
+    notifySdkStatus(onStatus, SdkStatusCodeEnum.SDK_INITIALIZING);
     try {
         const invalidErrorPrefix = `[ERROR]: ${Constants.LOG_PREFIX} ${date} `;
         if (!isObject(options)) {
@@ -118,14 +126,32 @@ export async function init(options) {
             isSettingsFetched: false,
             instance: null,
         };
-        return instance.then((_wingifyInstance) => {
+        return instance
+            .then(async (_wingifyInstance) => {
+            const sdkStatus = _wingifyInstance && typeof _wingifyInstance.getStatus === 'function'
+                ? await _wingifyInstance.getStatus()
+                : null;
+            const statusName = sdkStatus?.getStatus();
+            if (statusName === SdkStatusCodeEnum.SDK_INITIALIZED) {
+                notifySdkStatus(onStatus, SdkStatusCodeEnum.SDK_INITIALIZED);
+            }
+            else if (statusName === SdkStatusCodeEnum.SDK_INIT_FAILED) {
+                notifySdkStatus(onStatus, SdkStatusCodeEnum.SDK_INIT_FAILED);
+            }
+            // SDK_TURNED_OFF is reported when panic latches. Do not map it to SDK_INIT_FAILED.
             _global.isSettingsFetched = true;
             _global.instance = _wingifyInstance;
             _global.vwoInitDeferred.resolve(_wingifyInstance);
             return _wingifyInstance;
+        })
+            .catch(() => {
+            // Settings fetch or build failed. Report the failure and keep init from rejecting.
+            notifySdkStatus(onStatus, SdkStatusCodeEnum.SDK_INIT_FAILED);
         });
     }
     catch (err) {
+        // Threw before we got a client (for example logger setup)
+        notifySdkStatus(onStatus, SdkStatusCodeEnum.SDK_INIT_FAILED);
         const msg = buildMessage(ErrorLogMessagesEnum.EXECUTION_FAILED, {
             apiName,
             err: getFormattedErrorMessage(err),

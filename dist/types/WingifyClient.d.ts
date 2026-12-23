@@ -20,6 +20,7 @@ import { dynamic } from './types/Common';
 import { IWingifyOptions } from './models/WingifyOptionsModel';
 import { ServiceContainer } from './services/ServiceContainer';
 import { SettingsControlApplyMode } from './services/PanicModeForcedRefreshControlService';
+import { SdkStatus } from './models/SdkStatus';
 export interface IWingifyClient {
   readonly options?: IWingifyOptions;
   settings: SettingsModel;
@@ -50,6 +51,7 @@ export interface IWingifyClient {
   flushEvents(): Promise<Record<string, any>>;
   shutdown(): Promise<void>;
   setAlias(context: Record<string, any> | string, aliasId: string): Promise<boolean>;
+  getStatus(): Promise<SdkStatus>;
 }
 export declare class WingifyClient implements IWingifyClient {
   settings: SettingsModel;
@@ -62,6 +64,10 @@ export declare class WingifyClient implements IWingifyClient {
   serviceContainer: ServiceContainer;
   options?: IWingifyOptions;
   private isShutdown;
+  /** Saved while shutdown is running. Later calls wait on this. */
+  private shutdownPromise;
+  /** Current status of this client. A new init() does not change it. */
+  private lifecycleStatus;
   /**
    * Constructor for the WingifyClient class.
    * @param settings - The settings to initialize the client with.
@@ -233,11 +239,37 @@ export declare class WingifyClient implements IWingifyClient {
    * @returns The UUID generated from the context.id
    */
   private getUUIDFromContext;
+  /** Returns this client's current status. A new init() does not change it. */
+  getStatus(): Promise<SdkStatus>;
+  /** Drops queued events and cancels the batch timer so a failed init does not keep flushing. */
+  private stopBatchingAfterInitFailure;
+  /** Final client status after setup. Panic mode wins over SDK_INITIALIZED. */
+  private resolveLifecycleStatusAfterClientSetup;
+  /** Hook panic on/off into init() onStatus and getStatus(). */
+  private registerPanicModeLifecycleStatusHooks;
+  /** If panic is off but the status is still SDK_TURNED_OFF, set it to SDK_INITIALIZED. */
+  private syncLifecycleStatusWithPanicLatch;
+  /** onStatus from init() options. Shutdown updates use the same callback. */
+  private getLifecycleStatusCallback;
   /**
-   * Shuts down the client: flushes pending batch events (and clears the batch timer) via flushEvents(),
-   * then clears the batch queue so no further events are enqueued. Idempotent.
+   * Save the status, then call init()'s onStatus for the shutdown that is running.
+   */
+  private notifyShutdownStatus;
+  /**
+   * Stop this client. Send leftover events, then stop polling.
+   * If panic is on, leftover events are discarded instead of flushed.
+   * Init onStatus gets SDK_SHUTTING_DOWN, then SDK_SHUTDOWN or SDK_SHUTDOWN_FAILED.
+   * If shutdown is already running, this call waits.
+   * If that shutdown finishes, this call returns.
+   * If that shutdown fails, the first waiting call tries again. The others wait for that try.
+   * If shutdown already finished, a later call returns and sends SDK_SHUTDOWN to onStatus.
    */
   shutdown(): Promise<void>;
+  /**
+   * Wait for the shutdown that is already running.
+   * If that shutdown fails, this call tries again.
+   */
+  private waitForRunningShutdown;
   /**
    * Applies or defers sdkMetaInfo panic / refresh. Polling confirms panic on/off via collector ping
    * (stale panic rejected; logs only after ping). Force-refresh is not confirmed via ping from polling.

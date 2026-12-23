@@ -28,7 +28,13 @@ import { setSettingsAndAddCampaignsToRules } from '../../../lib/utils/SettingsUt
 import * as UserIdUtil from '../../../lib/utils/UserIdUtil';
 import { SETTINGS_WITH_DIFFERENT_SALT } from '../../data/Settings';
 
-const mockLogManager = { info: jest.fn(), debug: jest.fn(), errorLog: jest.fn(), error: jest.fn() } as any;
+const mockLogManager = {
+  info: jest.fn(),
+  debug: jest.fn(),
+  errorLog: jest.fn(),
+  error: jest.fn(),
+  injectServiceContainer: jest.fn(),
+} as any;
 
 describe('fetchFlags', () => {
   let serviceContainer: ServiceContainer;
@@ -47,6 +53,7 @@ describe('fetchFlags', () => {
       isSettingsProvidedInInit: true,
       startTimeForInit: Date.now(),
       normalizeSettings: (settings: Record<string, any>) => settings,
+      injectServiceContainer: jest.fn(),
     } as any);
 
     wingifyClient = new WingifyClient(SETTINGS_WITH_DIFFERENT_SALT as any, {} as any, serviceContainer);

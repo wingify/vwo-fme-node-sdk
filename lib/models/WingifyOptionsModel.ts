@@ -25,6 +25,8 @@ import { ClientStorageOptions } from '../packages/storage/connectors/BrowserStor
 import { IHttpsAgentConfig, IRetryConfig } from '../packages/network-layer/client/NetworkClient';
 import { IEdgeConfig } from './edge/EdgeConfigModel';
 import { IBrowserConfig } from './browser/BrowserConfigModel';
+import { SdkStatusCallback } from './SdkStatus';
+
 interface IIntegrationOptions {
   callback?: (properties: Record<string, any>) => void;
 }
@@ -70,6 +72,7 @@ export interface IWingifyOptions {
   sdkMeta?: ISdkMetaConfig;
   isBatchingDisabled?: boolean;
   isPulsePreSegmentEnabled?: boolean;
+  onStatus?: SdkStatusCallback;
 }
 
 export class WingifyOptionsModel implements IWingifyOptions {
@@ -100,6 +103,7 @@ export class WingifyOptionsModel implements IWingifyOptions {
   sdkMeta?: ISdkMetaConfig;
   isBatchingDisabled?: boolean;
   isPulsePreSegmentEnabled?: boolean;
+  onStatus?: SdkStatusCallback;
 
   modelFromDictionary(options: WingifyOptionsModel): this {
     this.accountId = options.accountId;
@@ -181,6 +185,10 @@ export class WingifyOptionsModel implements IWingifyOptions {
     // default to false if not provided
     this.isBatchingDisabled = options?.isBatchingDisabled ?? false;
     this.isPulsePreSegmentEnabled = options?.isPulsePreSegmentEnabled ?? false;
+
+    if (options?.onStatus) {
+      this.onStatus = options.onStatus;
+    }
     return this;
   }
 

@@ -25,7 +25,8 @@ export declare class Wingify {
   static get Instance(): dynamic;
 }
 /**
- * Initializes a new instance of Wingify with the provided options.
+ * Starts the SDK and returns the client.
+ * If you pass onStatus, it is called for init, panic, and shutdown lifecycle updates, including SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED, SDK_TURNED_OFF, SDK_SHUTTING_DOWN, SDK_SHUTDOWN, and SDK_SHUTDOWN_FAILED.
  * @param options Configuration options for the Wingify instance.
  * @property {string} sdkKey - The SDK key for the Wingify account.
  * @property {string} accountId - The account ID for the Wingify account.

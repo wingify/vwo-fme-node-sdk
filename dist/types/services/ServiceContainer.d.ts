@@ -46,9 +46,13 @@ export declare class ServiceContainer {
   private qaMode;
   private forceRefreshHandler;
   private panicModeForcedRefreshControlService;
+  /** Function from WingifyClient that sets the status to SDK_TURNED_OFF when panic turns on. */
+  private onPanicActivatedStatus;
   private internalEventsThrottleService;
   private originalSettingsDocument;
   constructor(options: IWingifyOptions);
+  /** Registers the client status update that runs when panic turns on. */
+  setOnPanicActivatedStatus(handler: (() => void) | null): void;
   /**
    *
    * @returns ILogManager

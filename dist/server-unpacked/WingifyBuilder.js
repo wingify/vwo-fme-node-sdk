@@ -397,6 +397,11 @@ var WingifyBuilder = /** @class */ (function () {
     WingifyBuilder.prototype.build = function (settings) {
         this.originalSettings = settings;
         this.wingifyInstance = new WingifyClient_1.WingifyClient(settings, this.options, this.defaultServiceContainer);
+        if (!this.wingifyInstance.isSettingsValid) {
+            // Init failed. Stop polling started from initPolling and do not start it here.
+            this.stopPolling();
+            return this.wingifyInstance;
+        }
         this.updatePollIntervalAndCheckAndPoll(settings, true);
         return this.wingifyInstance;
     };

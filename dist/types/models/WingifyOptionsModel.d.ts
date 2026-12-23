@@ -24,6 +24,7 @@ import { ClientStorageOptions } from '../packages/storage/connectors/BrowserStor
 import { IHttpsAgentConfig, IRetryConfig } from '../packages/network-layer/client/NetworkClient';
 import { IEdgeConfig } from './edge/EdgeConfigModel';
 import { IBrowserConfig } from './browser/BrowserConfigModel';
+import { SdkStatusCallback } from './SdkStatus';
 interface IIntegrationOptions {
   callback?: (properties: Record<string, any>) => void;
 }
@@ -66,6 +67,7 @@ export interface IWingifyOptions {
   sdkMeta?: ISdkMetaConfig;
   isBatchingDisabled?: boolean;
   isPulsePreSegmentEnabled?: boolean;
+  onStatus?: SdkStatusCallback;
 }
 export declare class WingifyOptionsModel implements IWingifyOptions {
   accountId: string;
@@ -95,6 +97,7 @@ export declare class WingifyOptionsModel implements IWingifyOptions {
   sdkMeta?: ISdkMetaConfig;
   isBatchingDisabled?: boolean;
   isPulsePreSegmentEnabled?: boolean;
+  onStatus?: SdkStatusCallback;
   modelFromDictionary(options: WingifyOptionsModel): this;
   /**
    * Whether Pulse survey pre-segmentation is enabled for this client.

@@ -56,18 +56,28 @@ export class PanicModeForcedRefreshControlService {
   private lastSettingsTimestamp: string = null;
   private isForcedSettingsRefreshInProgress: boolean = false;
   private isPanicClearConfirmationInProgress: boolean = false;
+  /** Settings signaled panic off; next collect ping must clear even if DaCDN echoes an old panicMode token. */
+  private awaitingSettingsPanicOffPing: boolean = false;
   private logManager: LogManager | null = null;
   private onPanicActivated: (() => void) | null = null;
+  private onPanicDeactivated: (() => void) | null = null;
 
   public setLogManager(logManager: LogManager): void {
     this.logManager = logManager;
   }
 
   /**
-   * Called once when panic latches from off to on. Used to discard the batch queue immediately.
+   * Called when panic latches from off to on. Used to discard the batch queue immediately.
    */
   public setOnPanicActivated(handler: (() => void) | null): void {
     this.onPanicActivated = handler;
+  }
+
+  /**
+   * Called when panic clears from on to off.
+   */
+  public setOnPanicDeactivated(handler: (() => void) | null): void {
+    this.onPanicDeactivated = handler;
   }
 
   /**
@@ -158,7 +168,9 @@ export class PanicModeForcedRefreshControlService {
     // there's no DA CDN control payload, which implies panic mode is OFF.
     if (!isObject(data as dynamic)) {
       if (wasPanicModeActive) {
+        this.clearAwaitingSettingsPanicOffPing();
         this.isPanicModeActive = false;
+        this.notifyPanicStateChange(wasPanicModeActive);
         result.shouldTriggerForceRefresh = true;
         result.isRefreshFromPanicClear = true;
         if (this.logManager) {
@@ -188,7 +200,9 @@ export class PanicModeForcedRefreshControlService {
       !hasPanicModeProperty &&
       !hasForceRefreshProperty
     ) {
+      this.clearAwaitingSettingsPanicOffPing();
       this.isPanicModeActive = false;
+      this.notifyPanicStateChange(wasPanicModeActive);
       if (wasPanicModeActive) {
         result.shouldTriggerForceRefresh = true;
         result.isRefreshFromPanicClear = true;
@@ -296,7 +310,7 @@ export class PanicModeForcedRefreshControlService {
 
     if (!resolved.hasPanicTimestampDeclared) {
       if (wasPanicModeActive) {
-        result.needsCollectPingConfirmation = true;
+        this.requestCollectPingForSettingsPanicOff(result);
         return;
       }
       this.isPanicModeActive = false;
@@ -308,6 +322,7 @@ export class PanicModeForcedRefreshControlService {
       if (this.isStaleControlTimestamp(normalizedPanicTimestamp, this.lastPanicTimestamp)) {
         return;
       }
+      this.clearAwaitingSettingsPanicOffPing();
       this.isPanicModeActive = true;
       if (wasPanicModeActive && this.lastPanicTimestamp !== normalizedPanicTimestamp && this.logManager) {
         this.logManager.info(
@@ -320,9 +335,9 @@ export class PanicModeForcedRefreshControlService {
           buildMessage(InfoLogMessagesEnum.PANIC_MODE_ACTIVATED, { panicTs: normalizedPanicTimestamp }),
         );
       }
-      this.notifyPanicActivated(wasPanicModeActive);
+      this.notifyPanicStateChange(wasPanicModeActive);
     } else if (wasPanicModeActive) {
-      result.needsCollectPingConfirmation = true;
+      this.requestCollectPingForSettingsPanicOff(result);
     } else {
       this.isPanicModeActive = false;
     }
@@ -380,7 +395,9 @@ export class PanicModeForcedRefreshControlService {
     wasPanicModeActive: boolean,
   ): void {
     if (!hasPanicModeProperty) {
+      this.clearAwaitingSettingsPanicOffPing();
       this.isPanicModeActive = false;
+      this.notifyPanicStateChange(wasPanicModeActive);
       if (wasPanicModeActive && this.logManager) {
         this.logManager.info(buildMessage(InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
       }
@@ -391,8 +408,17 @@ export class PanicModeForcedRefreshControlService {
     // Set the panic mode active if the normalized panic timestamp is not null.
     if (normalizedPanicTimestamp) {
       if (this.isStaleControlTimestamp(normalizedPanicTimestamp, this.lastPanicTimestamp)) {
-        return; // Ignore stale panic timestamp payload
+        if (this.awaitingSettingsPanicOffPing && wasPanicModeActive) {
+          this.clearAwaitingSettingsPanicOffPing();
+          this.isPanicModeActive = false;
+          this.notifyPanicStateChange(wasPanicModeActive);
+          if (this.logManager) {
+            this.logManager.info(buildMessage(InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
+          }
+        }
+        return;
       }
+      this.clearAwaitingSettingsPanicOffPing();
       this.isPanicModeActive = true;
       if (wasPanicModeActive && this.logManager) {
         this.logManager.info(
@@ -405,9 +431,11 @@ export class PanicModeForcedRefreshControlService {
           buildMessage(InfoLogMessagesEnum.PANIC_MODE_ACTIVATED, { panicTs: normalizedPanicTimestamp }),
         );
       }
-      this.notifyPanicActivated(wasPanicModeActive);
+      this.notifyPanicStateChange(wasPanicModeActive);
     } else {
+      this.clearAwaitingSettingsPanicOffPing();
       this.isPanicModeActive = false;
+      this.notifyPanicStateChange(wasPanicModeActive);
       if (wasPanicModeActive && this.logManager) {
         this.logManager.info(buildMessage(InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
       }
@@ -474,8 +502,20 @@ export class PanicModeForcedRefreshControlService {
     }
 
     if (this.isPanicModeActive) {
-      result.needsCollectPingConfirmation = true;
+      this.requestCollectPingForSettingsPanicOff(result);
     }
+  }
+
+  /**
+   * Marks that settings turned panic off while the latch is still on; collector ping is required.
+   */
+  private requestCollectPingForSettingsPanicOff(result: ISettingsControlResult): void {
+    result.needsCollectPingConfirmation = true;
+    this.awaitingSettingsPanicOffPing = true;
+  }
+
+  private clearAwaitingSettingsPanicOffPing(): void {
+    this.awaitingSettingsPanicOffPing = false;
   }
 
   /**
@@ -572,16 +612,19 @@ export class PanicModeForcedRefreshControlService {
   }
 
   /**
-   * Fires the discard-queue hook only on the off → on latch, not on later timestamp bumps.
+   * Fires panic hooks only on off ↔ on transitions, not on later timestamp bumps.
    *
    * @param wasPanicModeActive - Latch state before this payload was applied.
    * @returns void
    */
-  private notifyPanicActivated(wasPanicModeActive: boolean): void {
-    if (wasPanicModeActive || !this.isPanicModeActive) {
+  private notifyPanicStateChange(wasPanicModeActive: boolean): void {
+    if (!wasPanicModeActive && this.isPanicModeActive) {
+      this.onPanicActivated?.();
       return;
     }
-    this.onPanicActivated?.();
+    if (wasPanicModeActive && !this.isPanicModeActive) {
+      this.onPanicDeactivated?.();
+    }
   }
 }
 

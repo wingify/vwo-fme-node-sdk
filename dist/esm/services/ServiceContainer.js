@@ -34,6 +34,8 @@ export class ServiceContainer {
         this.pollingStopCallback = null;
         this.qaMode = false; // True while QA mode is on.
         this.forceRefreshHandler = null;
+        /** Function from WingifyClient that sets the status to SDK_TURNED_OFF when panic turns on. */
+        this.onPanicActivatedStatus = null;
         this.internalEventsThrottleService = null;
         this.originalSettingsDocument = {};
         this.vwoOptions = options;
@@ -47,7 +49,13 @@ export class ServiceContainer {
                     this.logManager.info(buildMessage(InfoLogMessagesEnum.EVENTS_DISCARDED_DUE_TO_PANIC_MODE, { count: discardedCount }));
                 }
             }
+            // Same panic-on listener also updates the client status to SDK_TURNED_OFF.
+            this.onPanicActivatedStatus?.();
         });
+    }
+    /** Registers the client status update that runs when panic turns on. */
+    setOnPanicActivatedStatus(handler) {
+        this.onPanicActivatedStatus = handler;
     }
     /**
      *

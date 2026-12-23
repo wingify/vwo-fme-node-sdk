@@ -288,6 +288,24 @@ describe('PanicModeForcedRefreshControlService', () => {
       expect(service.isPanicModeActivated()).toBe(false);
     });
 
+    it('should clear panic on ping when settings turned off but DaCDN echoes the same stale panicMode', () => {
+      service.applySettingsControl(
+        freshSettingsSnapshot('1', {
+          sdkMetaInfo: { panic: 1705924217 },
+        }),
+      );
+      expect(service.isPanicModeActivated()).toBe(true);
+
+      service.applySettingsControl(freshSettingsSnapshot('2', { sdkMetaInfo: {} }));
+      expect(service.isPanicModeActivated()).toBe(true);
+
+      service.applyCollectControlPayload({
+        d: { msgId: 'x' },
+        [SdkControlWireKeys.PANIC_MODE_TIMESTAMP]: 1705924217,
+      });
+      expect(service.isPanicModeActivated()).toBe(false);
+    });
+
     it('should clear panic when panicMode is present but not a valid timestamp', () => {
       service.applyCollectControlPayload({
         [SdkControlWireKeys.PANIC_MODE_TIMESTAMP]: 1,

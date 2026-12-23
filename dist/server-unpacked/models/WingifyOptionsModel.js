@@ -87,6 +87,9 @@ var WingifyOptionsModel = /** @class */ (function () {
         // default to false if not provided
         this.isBatchingDisabled = (_a = options === null || options === void 0 ? void 0 : options.isBatchingDisabled) !== null && _a !== void 0 ? _a : false;
         this.isPulsePreSegmentEnabled = (_b = options === null || options === void 0 ? void 0 : options.isPulsePreSegmentEnabled) !== null && _b !== void 0 ? _b : false;
+        if (options === null || options === void 0 ? void 0 : options.onStatus) {
+            this.onStatus = options.onStatus;
+        }
         return this;
     };
     /**

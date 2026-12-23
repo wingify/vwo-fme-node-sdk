@@ -192,8 +192,69 @@ To customize the SDK further, additional parameters can be passed to the `init()
 | `httpsAgentConfig`           | Node.js HTTPS agent configuration for controlling keep-alive, socket pool size, and timeouts                                                                                                                                                                                                       | No           | Object   | See [HTTPS Agent Config](#https-agent-config) |
 | `edgeConfig`                 | Configuration for edge/serverless environment optimizations (e.g., Cloudflare Workers)                                                                                                                                                                                                             | No           | Object   | See [Edge Config](#edge-config) section       |
 | `isPulsePreSegmentEnabled`   | JavaScript SDK only. Not applicable to the Node SDK. Enables Pulse survey pre-segmentation (`getFlag`) using the SmartCode `_vwo_uuid` cookie and survey activity from `localStorage`. When `true`, `trackEvent` and `setAttribute` may also adopt `_vwo_uuid` as `context.id` if `id` is omitted. | No           | Boolean  | `true`                                        |
+| `onStatus`                   | Callback for SDK start and stop updates. Each update has a name from `getStatus()`.                                                                                                                                                                                                                | No           | Function | See [SDK Status](#sdk-status) section         |
 
 Refer to the [official VWO documentation](https://developers.vwo.com/v2/docs/fme-node-install) for additional parameter details.
+
+### SDK Status
+
+Pass `onStatus` to `init()` to hear when the SDK starts, stops, or is turned off. You get `SDK_INITIALIZING`, then `SDK_INITIALIZED` if ready, or `SDK_INIT_FAILED` if start failed. If start failed, `init()` still returns the client, as it did before. Panic mode sends `SDK_TURNED_OFF`, then `SDK_INITIALIZED` when panic clears. The same callback gets `SDK_SHUTTING_DOWN`, then `SDK_SHUTDOWN` or `SDK_SHUTDOWN_FAILED` when you call `shutdown()`. `shutdown()` resolves on `SDK_SHUTDOWN_FAILED` and reports that status through `onStatus` and `getStatus()`.
+
+Call `getStatus()` any time to read the current status. After a good start it stays `SDK_INITIALIZED` until shutdown.
+
+Example usage:
+
+If SDK version less than 1.50.0, use the VWO snippet. If SDK version 1.50.0 or later, we recommend switching to the Wingify snippet
+
+<details>
+<summary>VWO (SDK version &lt; 1.50.0)</summary>
+
+```javascript
+const { init, SdkStatusCodeEnum } = require('vwo-fme-node-sdk');
+
+(async function () {
+  const vwoClient = await init({
+    accountId: '123456',
+    sdkKey: '32-alpha-numeric-sdk-key',
+    onStatus: (status) => {
+      console.log(status.getStatus());
+      // SDK_INITIALIZING, SDK_INITIALIZED, SDK_TURNED_OFF, SDK_SHUTTING_DOWN, SDK_SHUTDOWN
+    },
+  });
+
+  const status = await vwoClient.getStatus();
+  console.log(status.getStatus() === SdkStatusCodeEnum.SDK_INITIALIZED); // true
+
+  await vwoClient.shutdown();
+})();
+```
+
+</details>
+
+<details>
+<summary>Wingify (SDK version &gt;= 1.50.0) — recommended</summary>
+
+```javascript
+const { init, SdkStatusCodeEnum } = require('wingify-fme-node-sdk');
+
+(async function () {
+  const wingifyClient = await init({
+    accountId: '123456',
+    sdkKey: '32-alpha-numeric-sdk-key',
+    onStatus: (status) => {
+      console.log(status.getStatus());
+      // SDK_INITIALIZING, SDK_INITIALIZED, SDK_TURNED_OFF, SDK_SHUTTING_DOWN, SDK_SHUTDOWN
+    },
+  });
+
+  const status = await wingifyClient.getStatus();
+  console.log(status.getStatus() === SdkStatusCodeEnum.SDK_INITIALIZED); // true
+
+  await wingifyClient.shutdown();
+})();
+```
+
+</details>
 
 ### User Context
 

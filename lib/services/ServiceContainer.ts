@@ -52,6 +52,8 @@ export class ServiceContainer {
   private qaMode: boolean = false; // True while QA mode is on.
   private forceRefreshHandler: ((isRefreshFromPanicClear?: boolean) => Promise<void>) | null = null;
   private panicModeForcedRefreshControlService: PanicModeForcedRefreshControlService;
+  /** Function from WingifyClient that sets the status to SDK_TURNED_OFF when panic turns on. */
+  private onPanicActivatedStatus: (() => void) | null = null;
   private internalEventsThrottleService: InternalEventsThrottleService | null = null;
   private originalSettingsDocument: Record<string, any> = {};
 
@@ -69,7 +71,14 @@ export class ServiceContainer {
           );
         }
       }
+      // Same panic-on listener also updates the client status to SDK_TURNED_OFF.
+      this.onPanicActivatedStatus?.();
     });
+  }
+
+  /** Registers the client status update that runs when panic turns on. */
+  public setOnPanicActivatedStatus(handler: (() => void) | null): void {
+    this.onPanicActivatedStatus = handler;
   }
 
   /**

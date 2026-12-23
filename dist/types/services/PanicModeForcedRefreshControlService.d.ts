@@ -37,13 +37,20 @@ export declare class PanicModeForcedRefreshControlService {
   private lastSettingsTimestamp;
   private isForcedSettingsRefreshInProgress;
   private isPanicClearConfirmationInProgress;
+  /** Settings signaled panic off; next collect ping must clear even if DaCDN echoes an old panicMode token. */
+  private awaitingSettingsPanicOffPing;
   private logManager;
   private onPanicActivated;
+  private onPanicDeactivated;
   setLogManager(logManager: LogManager): void;
   /**
-   * Called once when panic latches from off to on. Used to discard the batch queue immediately.
+   * Called when panic latches from off to on. Used to discard the batch queue immediately.
    */
   setOnPanicActivated(handler: (() => void) | null): void;
+  /**
+   * Called when panic clears from on to off.
+   */
+  setOnPanicDeactivated(handler: (() => void) | null): void;
   /**
    * Applies or defers panic / force-refresh from a settings snapshot.
    *
@@ -148,6 +155,11 @@ export declare class PanicModeForcedRefreshControlService {
    */
   private evaluatePollingControlSignals;
   /**
+   * Marks that settings turned panic off while the latch is still on; collector ping is required.
+   */
+  private requestCollectPingForSettingsPanicOff;
+  private clearAwaitingSettingsPanicOffPing;
+  /**
    * Same/older than last seen is stale. First token (`last` unset) is never stale.
    */
   private isStaleControlTimestamp;
@@ -185,11 +197,11 @@ export declare class PanicModeForcedRefreshControlService {
    */
   private resolveSettingsControlTimestamps;
   /**
-   * Fires the discard-queue hook only on the off → on latch, not on later timestamp bumps.
+   * Fires panic hooks only on off ↔ on transitions, not on later timestamp bumps.
    *
    * @param wasPanicModeActive - Latch state before this payload was applied.
    * @returns void
    */
-  private notifyPanicActivated;
+  private notifyPanicStateChange;
 }
 export default PanicModeForcedRefreshControlService;

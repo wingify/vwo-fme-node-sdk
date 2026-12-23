@@ -263,7 +263,8 @@ var SettingsService = /** @class */ (function () {
     };
     /**
      * Gets the settings, fetching them if not cached from storage or server.
-     s* @returns {Promise<Record<any, any>>} A promise that resolves to the settings.
+     * Resolves to an empty object when settings cannot be fetched or fail schema validation.
+     * @returns {Promise<Record<any, any>>} A promise that resolves to the settings.
      */
     SettingsService.prototype.getSettings = function () {
         return __awaiter(this, void 0, void 0, function () {

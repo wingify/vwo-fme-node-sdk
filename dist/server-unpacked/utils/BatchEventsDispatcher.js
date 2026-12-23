@@ -133,9 +133,7 @@ var BatchEventsDispatcher = /** @class */ (function () {
                         deferred.resolve(batchApiResult);
                     })
                         .catch(function (err) {
-                        var debugEventProps = (0, NetworkUtil_1.createNetWorkAndRetryDebugEvent)(err, '', constants_1.Constants.BATCH_EVENTS, extraData);
-                        // send debug event
-                        (0, DebuggerServiceUtil_1.sendDebugEventToWingify)(serviceContainer, debugEventProps);
+                        // Skip vwo_sdkDebug here: batching that event on this queue retried the failure forever.
                         var batchApiResult = _this.handleBatchResponse(serviceContainer.getLogManager(), UrlEnum_1.UrlEnum.BATCH_EVENTS, payload, properties, null, err, flushCallback);
                         deferred.resolve(batchApiResult);
                     });

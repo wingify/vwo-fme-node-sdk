@@ -27,4 +27,5 @@ export enum ApiEnum {
   SHUTDOWN = 'shutdown',
   // Debug metadata only when logging storage cleanup after consent withdrawal on user APIs.
   SET_HAS_CONSENTED = 'setHasConsented',
+  GET_STATUS = 'getStatus',
 }

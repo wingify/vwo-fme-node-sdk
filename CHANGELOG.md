@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.105.0] - 2026-12-23
+
+### Added
+
+- You can now watch SDK start and stop. Pass `onStatus` to `init()` for updates, and call `await client.getStatus()` to read the current status. Each update is an `SdkStatus` object. `status.getStatus()` returns a name from `SdkStatusCodeEnum`. `SdkStatus` and `SdkStatusCodeEnum` are exported.
+
+  `onStatus` is called with `SDK_INITIALIZING` when start begins. If the SDK is ready, you get `SDK_INITIALIZED`. If start failed, you get `SDK_INIT_FAILED`. If panic mode is already on in settings, you get `SDK_TURNED_OFF`. Later, panic mode sends `SDK_TURNED_OFF`, then `SDK_INITIALIZED` when panic clears. The same callback gets `SDK_SHUTTING_DOWN`, then `SDK_SHUTDOWN` or `SDK_SHUTDOWN_FAILED` when you call `shutdown()`.
+
+  If settings cannot be fetched or fail schema validation, `init()` and `onInit()` still return the client, and `await client.getStatus()` returns `SDK_INIT_FAILED`. If setup throws before a client is created, `init()` returns `undefined`. After a successful start, `getStatus()` is `SDK_INITIALIZED` until panic mode or shutdown. Each client keeps its own status. If you start a new client, an old shut-down client still shows `SDK_SHUTDOWN`. If `onStatus` throws, init and shutdown still continue.
+
+  Example usage:
+
+  ```javascript
+  const { init, SdkStatusCodeEnum } = require('wingify-fme-node-sdk');
+
+  (async () => {
+    const wingifyClient = await init({
+      accountId: '123456',
+      sdkKey: '32-alpha-numeric-sdk-key',
+      onStatus: (status) => {
+        console.log(status.getStatus());
+        // SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED, SDK_TURNED_OFF,
+        // SDK_SHUTTING_DOWN, SDK_SHUTDOWN, SDK_SHUTDOWN_FAILED
+      },
+    });
+
+    const status = await wingifyClient.getStatus();
+    console.log(status.getStatus() === SdkStatusCodeEnum.SDK_INITIALIZED); // true
+
+    await wingifyClient.shutdown();
+  })();
+  ```
+
+### Changed
+
+- If `shutdown()` cannot send leftover events, it reports status `SDK_SHUTDOWN_FAILED` and resolves. Polling still stops. You can call `shutdown()` again. If shutdown is already running, a later call waits. If that shutdown finishes, the later call returns. If it fails, the later call starts shutdown again. If shutdown already succeeded, a later call just returns and sends `SDK_SHUTDOWN` to init `onStatus`.
+- If init fails, the SDK stops polling and discards queued batch events.
+- If `shutdown()` runs while panic mode is on, leftover events are discarded instead of flushed, and shutdown still reports `SDK_SHUTDOWN`.
+
+### Fixed
+
+- A failed batch POST no longer sends `vwo_sdkDebug` onto the same batch queue, which could retry the failure forever.
+- After settings turn panic off, a collect ping can clear panic even if DaCDN echoes the same stale `panicMode` token.
+
 ## [1.100.0] - 2026-12-23
 
 ### Added

@@ -81,6 +81,9 @@ export class WingifyOptionsModel {
         // default to false if not provided
         this.isBatchingDisabled = options?.isBatchingDisabled ?? false;
         this.isPulsePreSegmentEnabled = options?.isPulsePreSegmentEnabled ?? false;
+        if (options?.onStatus) {
+            this.onStatus = options.onStatus;
+        }
         return this;
     }
     /**

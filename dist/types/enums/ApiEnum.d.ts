@@ -26,4 +26,5 @@ export declare enum ApiEnum {
   SET_ALIAS = 'setAlias',
   SHUTDOWN = 'shutdown',
   SET_HAS_CONSENTED = 'setHasConsented',
+  GET_STATUS = 'getStatus',
 }

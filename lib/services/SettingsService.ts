@@ -293,7 +293,8 @@ export class SettingsService implements ISettingsService {
 
   /**
    * Gets the settings, fetching them if not cached from storage or server.
-   s* @returns {Promise<Record<any, any>>} A promise that resolves to the settings.
+   * Resolves to an empty object when settings cannot be fetched or fail schema validation.
+   * @returns {Promise<Record<any, any>>} A promise that resolves to the settings.
    */
   async getSettings(): Promise<Record<any, any>> {
     const deferredObject = new Deferred();

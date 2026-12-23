@@ -80,6 +80,8 @@ var ServiceContainerRegistry_1 = require("./services/ServiceContainerRegistry");
 var NetworkUtil_1 = require("./utils/NetworkUtil");
 var EventEnum_1 = require("./enums/EventEnum");
 var PanicModeForcedRefreshControlService_1 = require("./services/PanicModeForcedRefreshControlService");
+var SdkStatus_1 = require("./models/SdkStatus");
+var SdkStatusCodeEnum_1 = require("./enums/SdkStatusCodeEnum");
 var WingifyClient = /** @class */ (function () {
     /**
      * Constructor for the WingifyClient class.
@@ -93,7 +95,12 @@ var WingifyClient = /** @class */ (function () {
      */
     function WingifyClient(settings, options, serviceContainer) {
         var _this = this;
+        var _a, _b, _c;
         this.isShutdown = false;
+        /** Saved while shutdown is running. Later calls wait on this. */
+        this.shutdownPromise = null;
+        /** Current status of this client. A new init() does not change it. */
+        this.lifecycleStatus = SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZING;
         try {
             this.options = options;
             this.serviceContainer = serviceContainer;
@@ -116,8 +123,8 @@ var WingifyClient = /** @class */ (function () {
             this.serviceContainer.setForceRefreshHandler(function (isRefreshFromPanicClear) {
                 return _this.updateSettings(undefined, true, isRefreshFromPanicClear, PanicModeForcedRefreshControlService_1.SettingsControlApplyMode.POST_PING_FETCH);
             });
+            this.registerPanicModeLifecycleStatusHooks();
             this.handleSettingsControlFlags(normalizedSettings, PanicModeForcedRefreshControlService_1.SettingsControlApplyMode.APPLY);
-            this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.CLIENT_INITIALIZED));
             this.wingifyClientInstance = this;
             // Builder may already have set qaMode from the URL (to skip polling).
             // Call setQaMode(true) here so a force saved in localStorage is applied
@@ -132,10 +139,24 @@ var WingifyClient = /** @class */ (function () {
             this.sendSdkInitAndUsageStatsEvents(usageStatsUtil);
             // initialize the sdk meta util
             new SDKMetaUtil_1.SDKMetaUtil(this.options);
+            var resolvedLifecycleStatus = this.resolveLifecycleStatusAfterClientSetup();
+            this.lifecycleStatus = resolvedLifecycleStatus;
+            if (resolvedLifecycleStatus === SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INIT_FAILED) {
+                this.serviceContainer.stopPolling();
+                this.stopBatchingAfterInitFailure();
+            }
+            else {
+                this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.CLIENT_INITIALIZED));
+            }
             return this;
         }
         catch (err) {
-            this.serviceContainer.getLogManager().errorLog('EXECUTION_FAILED', {
+            // Setup failed. Keep the earlier behavior and record SDK_INIT_FAILED.
+            this.lifecycleStatus = SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INIT_FAILED;
+            this.isSettingsValid = false;
+            (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.stopPolling();
+            this.stopBatchingAfterInitFailure();
+            (_c = (_b = this.serviceContainer) === null || _b === void 0 ? void 0 : _b.getLogManager()) === null || _c === void 0 ? void 0 : _c.errorLog('EXECUTION_FAILED', {
                 apiName: ApiEnum_1.ApiEnum.INIT,
                 err: (0, FunctionUtil_1.getFormattedErrorMessage)(err),
             }, { an: ApiEnum_1.ApiEnum.INIT }, false);
@@ -1189,47 +1210,176 @@ var WingifyClient = /** @class */ (function () {
             return (0, UuidUtil_1.getUUID)((_h = (_g = context === null || context === void 0 ? void 0 : context.id) === null || _g === void 0 ? void 0 : _g.toString()) !== null && _h !== void 0 ? _h : "".concat((_j = this.options) === null || _j === void 0 ? void 0 : _j.accountId, "_").concat((_k = this.options) === null || _k === void 0 ? void 0 : _k.sdkKey), (_m = (_l = this.options) === null || _l === void 0 ? void 0 : _l.accountId) === null || _m === void 0 ? void 0 : _m.toString());
         }
     };
+    /** Returns this client's current status. A new init() does not change it. */
+    WingifyClient.prototype.getStatus = function () {
+        return __awaiter(this, void 0, void 0, function () {
+            var _a, _b;
+            return __generator(this, function (_c) {
+                (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getLogManager()) === null || _b === void 0 ? void 0 : _b.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum_1.ApiEnum.GET_STATUS }));
+                return [2 /*return*/, new SdkStatus_1.SdkStatus(this.lifecycleStatus)];
+            });
+        });
+    };
+    /** Drops queued events and cancels the batch timer so a failed init does not keep flushing. */
+    WingifyClient.prototype.stopBatchingAfterInitFailure = function () {
+        var _a, _b;
+        (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getBatchEventsQueue()) === null || _b === void 0 ? void 0 : _b.discardQueuedEvents();
+    };
+    /** Final client status after setup. Panic mode wins over SDK_INITIALIZED. */
+    WingifyClient.prototype.resolveLifecycleStatusAfterClientSetup = function () {
+        if (!this.isSettingsValid) {
+            return SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INIT_FAILED;
+        }
+        if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
+            return SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_TURNED_OFF;
+        }
+        return SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED;
+    };
+    /** Hook panic on/off into init() onStatus and getStatus(). */
+    WingifyClient.prototype.registerPanicModeLifecycleStatusHooks = function () {
+        var _this = this;
+        var panicService = this.serviceContainer.getPanicModeForcedRefreshControlService();
+        this.serviceContainer.setOnPanicActivatedStatus(function () {
+            if (_this.isShutdown) {
+                return;
+            }
+            _this.lifecycleStatus = SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_TURNED_OFF;
+            (0, SdkStatus_1.notifySdkStatus)(_this.getLifecycleStatusCallback(), SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_TURNED_OFF);
+        });
+        panicService.setOnPanicDeactivated(function () {
+            if (_this.isShutdown || !_this.isSettingsValid) {
+                return;
+            }
+            _this.lifecycleStatus = SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED;
+            (0, SdkStatus_1.notifySdkStatus)(_this.getLifecycleStatusCallback(), SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED);
+        });
+    };
+    /** If panic is off but the status is still SDK_TURNED_OFF, set it to SDK_INITIALIZED. */
+    WingifyClient.prototype.syncLifecycleStatusWithPanicLatch = function () {
+        if (this.isShutdown || !this.isSettingsValid) {
+            return;
+        }
+        if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated() &&
+            this.lifecycleStatus === SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_TURNED_OFF) {
+            this.lifecycleStatus = SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED;
+            (0, SdkStatus_1.notifySdkStatus)(this.getLifecycleStatusCallback(), SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED);
+        }
+    };
+    /** onStatus from init() options. Shutdown updates use the same callback. */
+    WingifyClient.prototype.getLifecycleStatusCallback = function () {
+        var _a;
+        return (_a = this.options) === null || _a === void 0 ? void 0 : _a.onStatus;
+    };
     /**
-     * Shuts down the client: flushes pending batch events (and clears the batch timer) via flushEvents(),
-     * then clears the batch queue so no further events are enqueued. Idempotent.
+     * Save the status, then call init()'s onStatus for the shutdown that is running.
+     */
+    WingifyClient.prototype.notifyShutdownStatus = function (statusCode) {
+        this.lifecycleStatus = statusCode;
+        (0, SdkStatus_1.notifySdkStatus)(this.getLifecycleStatusCallback(), statusCode);
+    };
+    /**
+     * Stop this client. Send leftover events, then stop polling.
+     * If panic is on, leftover events are discarded instead of flushed.
+     * Init onStatus gets SDK_SHUTTING_DOWN, then SDK_SHUTDOWN or SDK_SHUTDOWN_FAILED.
+     * If shutdown is already running, this call waits.
+     * If that shutdown finishes, this call returns.
+     * If that shutdown fails, the first waiting call tries again. The others wait for that try.
+     * If shutdown already finished, a later call returns and sends SDK_SHUTDOWN to onStatus.
      */
     WingifyClient.prototype.shutdown = function () {
         return __awaiter(this, void 0, void 0, function () {
-            var err_8;
-            return __generator(this, function (_a) {
-                switch (_a.label) {
+            var deferred, batchEventsQueue, flushResult, err_8;
+            var _a, _b, _c;
+            return __generator(this, function (_d) {
+                switch (_d.label) {
                     case 0:
-                        _a.trys.push([0, 4, , 5]);
                         this.serviceContainer
                             .getLogManager()
                             .debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum_1.ApiEnum.SHUTDOWN }));
-                        // check if the client is already shutdown
                         if (this.isShutdown) {
                             this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_ALREADY_COMPLETED));
+                            (0, SdkStatus_1.notifySdkStatus)(this.getLifecycleStatusCallback(), SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_SHUTDOWN);
                             return [2 /*return*/];
                         }
-                        // set the isShutdown flag to true to avoid multiple calls to shutdown
-                        this.isShutdown = true;
-                        ServiceContainerRegistry_1.ServiceContainerRegistry.unregister(this.serviceContainer);
+                        if (this.shutdownPromise) {
+                            return [2 /*return*/, this.waitForRunningShutdown()];
+                        }
+                        deferred = new PromiseUtil_1.Deferred();
+                        this.shutdownPromise = deferred.promise;
+                        _d.label = 1;
+                    case 1:
+                        _d.trys.push([1, 7, 8, 9]);
+                        // Tell the caller shutdown has started.
+                        this.notifyShutdownStatus(SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_SHUTTING_DOWN);
+                        batchEventsQueue = this.serviceContainer.getBatchEventsQueue();
+                        if (!batchEventsQueue) return [3 /*break*/, 5];
+                        if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 2];
+                        batchEventsQueue.discardQueuedEvents();
+                        return [3 /*break*/, 4];
+                    case 2: return [4 /*yield*/, this.flushEvents()];
+                    case 3:
+                        flushResult = _d.sent();
+                        if (!flushResult || flushResult.status !== 'success') {
+                            throw new Error('Failed to flush events during shutdown');
+                        }
+                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITH_FLUSH));
+                        _d.label = 4;
+                    case 4:
+                        this.serviceContainer.setBatchEventsQueue(null);
+                        return [3 /*break*/, 6];
+                    case 5:
+                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITHOUT_FLUSH));
+                        _d.label = 6;
+                    case 6:
                         this.serviceContainer.stopPolling();
-                        if (!this.serviceContainer.getBatchEventsQueue()) return [3 /*break*/, 2];
-                        return [4 /*yield*/, this.flushEvents()];
+                        ServiceContainerRegistry_1.ServiceContainerRegistry.unregister(this.serviceContainer);
+                        this.isShutdown = true;
+                        // Tell the caller shutdown is done.
+                        this.notifyShutdownStatus(SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_SHUTDOWN);
+                        return [3 /*break*/, 9];
+                    case 7:
+                        err_8 = _d.sent();
+                        // Shutdown failed. Stop polling anyway. Leave isShutdown false so shutdown() can be tried again.
+                        this.notifyShutdownStatus(SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_SHUTDOWN_FAILED);
+                        try {
+                            (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.stopPolling();
+                            ServiceContainerRegistry_1.ServiceContainerRegistry.unregister(this.serviceContainer);
+                        }
+                        catch (_e) {
+                            // Ignore this error. Keep the shutdown error above.
+                        }
+                        (_c = (_b = this.serviceContainer) === null || _b === void 0 ? void 0 : _b.getLogManager()) === null || _c === void 0 ? void 0 : _c.errorLog('EXECUTION_FAILED', { apiName: ApiEnum_1.ApiEnum.SHUTDOWN, err: (0, FunctionUtil_1.getFormattedErrorMessage)(err_8) }, { an: ApiEnum_1.ApiEnum.SHUTDOWN });
+                        return [3 /*break*/, 9];
+                    case 8:
+                        this.shutdownPromise = null;
+                        return [7 /*endfinally*/];
+                    case 9:
+                        // Clear the saved promise first. Then a waiting call can start the next try.
+                        // Shutdown failure is reported as SDK_SHUTDOWN_FAILED. This promise still resolves.
+                        deferred.resolve();
+                        return [2 /*return*/];
+                }
+            });
+        });
+    };
+    /**
+     * Wait for the shutdown that is already running.
+     * If that shutdown fails, this call tries again.
+     */
+    WingifyClient.prototype.waitForRunningShutdown = function () {
+        return __awaiter(this, void 0, void 0, function () {
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0: return [4 /*yield*/, this.shutdownPromise];
                     case 1:
                         _a.sent();
-                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITH_FLUSH));
-                        this.serviceContainer.setBatchEventsQueue(null);
-                        return [3 /*break*/, 3];
-                    case 2:
-                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITHOUT_FLUSH));
-                        _a.label = 3;
-                    case 3: return [3 /*break*/, 5];
-                    case 4:
-                        err_8 = _a.sent();
-                        this.serviceContainer
-                            .getLogManager()
-                            .errorLog('EXECUTION_FAILED', { apiName: ApiEnum_1.ApiEnum.SHUTDOWN, err: (0, FunctionUtil_1.getFormattedErrorMessage)(err_8) }, { an: ApiEnum_1.ApiEnum.SHUTDOWN });
-                        return [3 /*break*/, 5];
-                    case 5: return [2 /*return*/];
+                        if (this.isShutdown) {
+                            return [2 /*return*/];
+                        }
+                        if (this.lifecycleStatus === SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_SHUTDOWN_FAILED) {
+                            return [2 /*return*/, this.shutdown()];
+                        }
+                        return [2 /*return*/];
                 }
             });
         });
@@ -1278,6 +1428,8 @@ var WingifyClient = /** @class */ (function () {
                         return [4 /*yield*/, (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, { id: userId, uuid: uuid })];
                     case 2:
                         _b.sent();
+                        // If the ping cleared panic, update the status from SDK_TURNED_OFF to SDK_INITIALIZED.
+                        this.syncLifecycleStatusWithPanicLatch();
                         return [3 /*break*/, 5];
                     case 3:
                         _a = _b.sent();

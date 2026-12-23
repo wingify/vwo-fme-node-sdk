@@ -31,5 +31,6 @@ var ApiEnum;
     ApiEnum["SHUTDOWN"] = "shutdown";
     // Debug metadata only when logging storage cleanup after consent withdrawal on user APIs.
     ApiEnum["SET_HAS_CONSENTED"] = "setHasConsented";
+    ApiEnum["GET_STATUS"] = "getStatus";
 })(ApiEnum || (exports.ApiEnum = ApiEnum = {}));
 //# sourceMappingURL=ApiEnum.js.map

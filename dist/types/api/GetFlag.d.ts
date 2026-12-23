@@ -124,6 +124,7 @@ export declare class FlagApi {
    * @param featureKey - Feature key to evaluate.
    * @param context - User context for the evaluation.
    * @param serviceContainer - Shared SDK service container.
+   * @param skipStoredDecision - When true, ignore stored decisions for this evaluation.
    * @returns {Promise<Flag>} The evaluated flag, finalized for exposeResult().
    */
   private static evaluateFlag;

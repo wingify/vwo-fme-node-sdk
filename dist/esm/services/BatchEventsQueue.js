@@ -19,6 +19,7 @@ import { buildMessage } from '../utils/LogMessageUtil.js';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
 import BatchEventsDispatcher from '../utils/BatchEventsDispatcher.js';
 import { SDKMetaUtil } from '../utils/SDKMetaUtil.js';
+import { notifyQaDacdnEvent } from '../utils/QaAssistantChannel.js';
 export class BatchEventsQueue {
     /**
      * Constructor for the BatchEventsQueue
@@ -81,6 +82,12 @@ export class BatchEventsQueue {
         if (this.serviceContainer?.getPanicModeForcedRefreshControlService()?.isPanicModeActivated()) {
             const eventName = payload?.d?.event?.props?.name ?? 'event';
             this.logManager.info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: eventName }));
+            return;
+        }
+        // In QA mode, show the event in the QA panel.
+        // Do not add it to the queue, so it is not sent to DaCDN later.
+        if (this.serviceContainer?.isQaMode?.()) {
+            notifyQaDacdnEvent(this.serviceContainer, payload?.d?.event?.name, payload);
             return;
         }
         // Enqueue the event in the queue

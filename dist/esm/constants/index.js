@@ -121,6 +121,13 @@ export const Constants = {
     MIN_SOCKETS: 50,
     MIN_FREE_SOCKETS: 10,
     MIN_TIMEOUT: 30000,
+    // Iframe URL for the Feature Management QA assistant. Opened by Ctrl+Shift+F+M
+    // or ?wingify_fme_qa_assistant=true. Those turn qaMode on.
+    QA_ASSISTANT_URL: 'https://edge.wingify.net/pd/index.html',
+    // Script QaPanelUtil injects. It draws the panel + FAB and loads the iframe above.
+    QA_HOST_UI_URL: 'https://edge.wingify.net/pd/fme-host-ui.js',
+    // localStorage key for the last QA force payload. Survives the reload after a force.
+    QA_SETTINGS_OVERRIDE_STORAGE_KEY: 'wingify_fme_qa_settings_override',
 };
 export { SAMPLED_DEBUG_ERROR_TEMPLATE_KEYS } from './SampledDebugErrorTemplateKeys.js';
 //# sourceMappingURL=index.js.map

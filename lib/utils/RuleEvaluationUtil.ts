@@ -50,8 +50,9 @@ export const evaluateRule = async (
   decision: any,
 ): Promise<Record<string, any>> => {
   let payload: any = null;
-  // Perform whitelisting and pre-segmentation checks
-  const [preSegmentationResult, whitelistedObject] = await checkWhitelistingAndPreSeg(
+  // Whitelist + pre-segmentation + MEG. segmentPass is returned so GetFlag can
+  // build QA reasons without running segmentation a second time.
+  const [preSegmentationResult, whitelistedObject, segmentPass] = await checkWhitelistingAndPreSeg(
     serviceContainer,
     feature,
     campaign,
@@ -81,6 +82,12 @@ export const evaluateRule = async (
     );
   }
 
-  // Return the results of the evaluation
-  return { preSegmentationResult, whitelistedObject, updatedDecision: decision, payload: payload };
+  // segmentPass is the raw segmentation result (whitelist can still make preSegmentationResult true).
+  return {
+    preSegmentationResult,
+    whitelistedObject,
+    segmentPass,
+    updatedDecision: decision,
+    payload: payload,
+  };
 };

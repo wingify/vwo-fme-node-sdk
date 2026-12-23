@@ -20,6 +20,15 @@ import { FeatureModel } from '../models/campaign/FeatureModel';
 import { IStorageService } from '../services/StorageService';
 import { ServiceContainer } from '../services/ServiceContainer';
 /**
+ * What GetFlag needs to log one holdout step for QA:
+ * did segmentation pass, and did traffic put the user in the holdout.
+ */
+export type HoldoutEvaluationDetail = {
+  holdout: HoldoutModel;
+  isInHoldout: boolean;
+  segmentPass: boolean;
+};
+/**
  * Gets the applicable holdouts for a given feature ID.
  * @param settings - The settings object.
  * @param featureId - The feature ID.
@@ -44,6 +53,7 @@ export declare function getMatchedHoldouts(
   matchedHoldouts: HoldoutModel[];
   notMatchedHoldouts: HoldoutModel[];
   holdoutPayloads: any[];
+  holdoutEvaluations: HoldoutEvaluationDetail[];
 } | null>;
 /**
  * Sends network calls for not in holdouts that are applicable but not stored in storage.

@@ -53,10 +53,12 @@ export async function getMatchedHoldouts(serviceContainer, feature, context, sto
     //notMatchedHoldouts will be an array of holdouts that are not matched to the user
     const notMatchedHoldouts = [];
     // if there are no applicable holdouts, return null
-    if (!applicableHoldouts.length)
-        return { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [] };
+    if (!applicableHoldouts.length) {
+        return { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [], holdoutEvaluations: [] };
+    }
     const matchedHoldouts = [];
     const holdoutPayloads = [];
+    const holdoutEvaluations = [];
     // iterate through the applicable holdouts
     // for each holdout, validate the segmentation and determine if user is IN or NOT IN
     for (const holdout of applicableHoldouts) {
@@ -91,6 +93,8 @@ export async function getMatchedHoldouts(serviceContainer, feature, context, sto
             }));
             variationId = Constants.VARIATION_NOT_PART_OF_HOLDOUT; // NOT IN holdout
             notMatchedHoldouts.push(holdout);
+            // Segmentation failed: user is not in holdout. QA reasons will show the failed segments.
+            holdoutEvaluations.push({ holdout, isInHoldout: false, segmentPass: false });
         }
         else {
             // Check traffic allocation
@@ -119,6 +123,12 @@ export async function getMatchedHoldouts(serviceContainer, feature, context, sto
                 }));
                 notMatchedHoldouts.push(holdout);
             }
+            // Segmentation passed; traffic decided in vs out. QA logs both checks.
+            holdoutEvaluations.push({
+                holdout,
+                isInHoldout,
+                segmentPass: true,
+            });
         }
         // Create holdout payload for ALL applicable holdouts (both IN and NOT IN)
         // campaignId is the holdoutId, variationId is 1 (IN) or 2 (NOT IN)
@@ -131,6 +141,7 @@ export async function getMatchedHoldouts(serviceContainer, feature, context, sto
         matchedHoldouts,
         notMatchedHoldouts,
         holdoutPayloads,
+        holdoutEvaluations,
     };
 }
 /**

@@ -15,6 +15,7 @@
  */
 
 import { Flag, FlagApi } from './GetFlag';
+import { ApiEnum } from '../enums/ApiEnum';
 import { IWingifyOptions } from '../models/WingifyOptionsModel';
 import { VariationModel } from '../models/campaign/VariationModel';
 import { SettingsModel } from '../models/settings/SettingsModel';
@@ -25,6 +26,7 @@ import { createEventDispatchPolicy, EventDispatchPolicy } from '../utils/EventDi
 import { EvaluationBatch, getFeatureFlagBatches } from '../utils/megGroupPartitionUtil';
 import { isString } from '../utils/DataTypeUtil';
 import { getCurrentUnixTimestamp } from '../utils/FunctionUtil';
+import { notifyQaUserContext } from '../utils/QaAssistantChannel';
 
 /**
  * Browser-only promise queue to serialize getFlags calls.
@@ -120,8 +122,13 @@ async function evaluateBatch(
         // MEG flags in the same batch must stay sequential. Independent batches can run in parallel.
         // Clone context per flag so gateway/segmentation mutations stay isolated.
         const contextModel = new ContextModel().modelFromDictionary({ ...baseContextCopy }, options);
+        // One user_context per flag so the QA panel can line up each getFlags evaluation.
+        notifyQaUserContext(serviceContainer, contextModel, {
+          api: ApiEnum.GET_FLAGS,
+          featureKey,
+        });
         try {
-          // Same evaluation path as single getFlag. Unknown/failed keys become disabled Flags.
+          // Same path as getFlag; unknown/failed keys become disabled Flags.
           evaluatedFlagsInBatch[featureKey] = await FlagApi.get(featureKey, contextModel, serviceContainer);
         } catch {
           evaluatedFlagsInBatch[featureKey] = createDisabledFlag(baseContextCopy);

@@ -34,12 +34,22 @@ import { Deferred } from './utils/PromiseUtil';
 
 import { IWingifyOptions } from './models/WingifyOptionsModel';
 import { setSettingsAndAddCampaignsToRules } from './utils/SettingsUtil';
+import { sendQaAccountFlags } from './utils/QaAccountFlagsUtil';
+import { clearQaEventBuffer, notifyQaUserContext } from './utils/QaAssistantChannel';
+import { installQaPanelShortcut, isQaAssistantQueryEnabled } from './utils/QaPanelUtil';
+import {
+  applyQaSettingsOverride,
+  deactivateQaSettingsOverride,
+  discardFailedQaOverride,
+  getLastQaOverride,
+  notifyQaHostSettingsUpdated,
+} from './utils/QaSettingsOverrideUtil';
 import { VariationModel } from './models/campaign/VariationModel';
 import { ApiEnum } from './enums/ApiEnum';
 import { AliasingUtil } from './utils/AliasingUtil';
 import { getUserId } from './utils/UserIdUtil';
 import { isArray } from './utils/DataTypeUtil';
-import { getCurrentUnixTimestamp, getFormattedErrorMessage, getFeatureFromKey } from './utils/FunctionUtil';
+import { cloneObject, getCurrentUnixTimestamp, getFormattedErrorMessage, getFeatureFromKey } from './utils/FunctionUtil';
 import { ServiceContainer } from './services/ServiceContainer';
 import { sendSdkInitEvent, sendSDKUsageStatsEvent } from './utils/SdkInitAndUsageStatsUtil';
 import { UsageStatsUtil } from './utils/UsageStatsUtil';
@@ -138,6 +148,15 @@ export class WingifyClient implements IWingifyClient {
 
       this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.CLIENT_INITIALIZED));
       this.wingifyClientInstance = this;
+      // Builder may already have set qaMode from the URL (to skip polling).
+      // Call setQaMode(true) here so a force saved in localStorage is applied
+      // onto live settings. installQaPanelShortcut then opens the panel;
+      // if host-ui fails to load, openQaPanel turns qaMode back off.
+      if (isQaAssistantQueryEnabled()) {
+        this.setQaMode(true);
+      }
+      // Keyboard shortcut + URL open/close. No-op on Node.
+      installQaPanelShortcut(this);
       const usageStatsUtil = new UsageStatsUtil(this.options);
       this.sendSdkInitAndUsageStatsEvents(usageStatsUtil);
       // initialize the sdk meta util
@@ -357,6 +376,11 @@ export class WingifyClient implements IWingifyClient {
       }
 
       const contextModel = new ContextModel().modelFromDictionary(contextCopy, this.options);
+      // QA panel needs the user who just called getFlag. No-op when qaMode is off.
+      notifyQaUserContext(this.serviceContainer, contextModel, {
+        api: ApiEnum.GET_FLAG,
+        featureKey,
+      });
 
       FlagApi.get(featureKey, contextModel, this.serviceContainer)
         .then((data) => {
@@ -923,12 +947,24 @@ export class WingifyClient implements IWingifyClient {
         return; // Skip applying stale settings
       }
 
+      // Keep a clean server copy. If QA is open and a force is saved, apply the
+      // force on a separate copy so live settings stay forced, while originalSettings
+      // still holds the real server document (needed for reset / close).
+      const serverSettings = cloneObject(normalizedSettings);
+      const qaOverride = this.serviceContainer.isQaMode() ? getLastQaOverride() : undefined;
+      const settingsToApply =
+        qaOverride != null ? applyQaSettingsOverride(serverSettings, qaOverride) || serverSettings : serverSettings;
+
       // set the settings on the client instance
       setSettingsAndAddCampaignsToRules(
-        normalizedSettings,
+        settingsToApply,
         this.wingifyClientInstance,
         this.serviceContainer.getLogManager(),
+        qaOverride != null,
       );
+      if (qaOverride != null) {
+        this.wingifyClientInstance.originalSettings = serverSettings;
+      }
       this.serviceContainer.setSettings(this.wingifyClientInstance.settings);
       this.serviceContainer.setOriginalSettingsDocument(this.wingifyClientInstance.originalSettings);
       this.serviceContainer.injectServiceContainer(this.serviceContainer);
@@ -943,6 +979,12 @@ export class WingifyClient implements IWingifyClient {
           .getLogManager()
           .info(buildMessage(InfoLogMessagesEnum.SETTINGS_UPDATED, { apiName, isViaWebhook }));
       }
+      // Refresh the QA panel catalog after settings change. No-op if QA is closed.
+      sendQaAccountFlags(
+        this.serviceContainer.getLogManager(),
+        this.wingifyClientInstance.settings,
+        this.wingifyClientInstance.originalSettings,
+      );
     } catch (err) {
       this.serviceContainer.getLogManager().errorLog(
         'UPDATING_CLIENT_INSTANCE_FAILED_WHEN_WEBHOOK_TRIGGERED',
@@ -953,6 +995,95 @@ export class WingifyClient implements IWingifyClient {
         },
         { an: ApiEnum.UPDATE_SETTINGS },
       );
+    }
+  }
+
+  /**
+   * Apply a QA-mutated settings object to live settings only.
+   *
+   * `preserveOriginalSettings=true` so the server snapshot is not overwritten.
+   * Returns false if the schema is invalid — the panel must not treat that as
+   * a successful force. Never throws.
+   */
+  applyQaMutatedSettings(settings: Record<string, any>): boolean {
+    try {
+      const normalizedSettings = this.serviceContainer.getSettingsService().normalizeSettings(settings);
+      if (!new SettingsSchema().isSettingsValid(normalizedSettings)) {
+        this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: ApiEnum.UPDATE_SETTINGS });
+        return false;
+      }
+      const client = this.wingifyClientInstance || this;
+      setSettingsAndAddCampaignsToRules(normalizedSettings, client, this.serviceContainer.getLogManager(), true);
+      this.serviceContainer.setSettings(client.settings);
+      this.serviceContainer.setOriginalSettingsDocument(client.originalSettings);
+      this.serviceContainer.injectServiceContainer(this.serviceContainer);
+      sendQaAccountFlags(this.serviceContainer.getLogManager(), client.settings, client.originalSettings);
+      return true;
+    } catch {
+      // QA changes must not crash the SDK.
+      return false;
+    }
+  }
+
+  /**
+   * True while the QA assistant is open (qaMode on ServiceContainer).
+   */
+  isQaMode(): boolean {
+    return this.serviceContainer.isQaMode();
+  }
+
+  /**
+   * Turn QA mode on or off. QaPanelUtil calls this when the panel opens or closes.
+   *
+   * On:
+   * 1. Stop settings polling.
+   * 2. If a force is saved (memory or localStorage), re-apply it on originalSettings.
+   * 3. Send the flag catalog to the panel.
+   *
+   * Off:
+   * 1. Clear QA event buffers.
+   * 2. Deactivate the force, but keep a one-shot "skip stored decision" so a
+   *    QA-era cached variation cannot win if close happens without reload.
+   * 3. Put originalSettings back on live settings.
+   *
+   * Never throws.
+   */
+  setQaMode(enabled: boolean): void {
+    try {
+      if (!enabled && !this.serviceContainer.isQaMode()) {
+        return;
+      }
+      this.serviceContainer.setQaMode(enabled);
+      if (enabled) {
+        this.serviceContainer.stopPolling();
+        // Reload after a force: localStorage still has the payload. Apply it again.
+        const storedOverride = getLastQaOverride();
+        if (storedOverride) {
+          const mutated = applyQaSettingsOverride(this.originalSettings, storedOverride);
+          if (mutated) {
+            if (this.applyQaMutatedSettings(mutated) === false) {
+              discardFailedQaOverride();
+              sendQaAccountFlags(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+              return;
+            }
+            notifyQaHostSettingsUpdated(storedOverride);
+            return;
+          }
+        }
+        sendQaAccountFlags(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+        return;
+      }
+      // Close: drop panel buffers and restore server settings.
+      clearQaEventBuffer();
+      deactivateQaSettingsOverride();
+      if (this.originalSettings) {
+        this.applyQaMutatedSettings(cloneObject(this.originalSettings));
+      } else {
+        sendQaAccountFlags(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+      }
+      notifyQaHostSettingsUpdated();
+    } catch {
+      // Turning QA mode on or off must not break the page.
     }
   }
 

@@ -75,5 +75,8 @@ export declare const Constants: {
   MIN_SOCKETS: number;
   MIN_FREE_SOCKETS: number;
   MIN_TIMEOUT: number;
+  QA_ASSISTANT_URL: string;
+  QA_HOST_UI_URL: string;
+  QA_SETTINGS_OVERRIDE_STORAGE_KEY: string;
 };
 export { SAMPLED_DEBUG_ERROR_TEMPLATE_KEYS } from './SampledDebugErrorTemplateKeys';

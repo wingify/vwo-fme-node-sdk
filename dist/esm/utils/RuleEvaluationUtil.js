@@ -20,8 +20,9 @@ import { EventEnum } from '../enums/EventEnum.js';
  */
 export const evaluateRule = async (serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision) => {
     let payload = null;
-    // Perform whitelisting and pre-segmentation checks
-    const [preSegmentationResult, whitelistedObject] = await checkWhitelistingAndPreSeg(serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision);
+    // Whitelist + pre-segmentation + MEG. segmentPass is returned so GetFlag can
+    // build QA reasons without running segmentation a second time.
+    const [preSegmentationResult, whitelistedObject, segmentPass] = await checkWhitelistingAndPreSeg(serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision);
     // If pre-segmentation is successful and a whitelisted object exists, proceed to send an impression
     if (preSegmentationResult && isObject(whitelistedObject) && Object.keys(whitelistedObject).length > 0) {
         // Update the decision object with campaign and variation details
@@ -33,7 +34,13 @@ export const evaluateRule = async (serviceContainer, feature, campaign, context,
         // Send an impression for the variation shown
         payload = getTrackUserPayloadData(serviceContainer, EventEnum.VARIATION_SHOWN, campaign.getId(), whitelistedObject.variation.id, context);
     }
-    // Return the results of the evaluation
-    return { preSegmentationResult, whitelistedObject, updatedDecision: decision, payload: payload };
+    // segmentPass is the raw segmentation result (whitelist can still make preSegmentationResult true).
+    return {
+        preSegmentationResult,
+        whitelistedObject,
+        segmentPass,
+        updatedDecision: decision,
+        payload: payload,
+    };
 };
 //# sourceMappingURL=RuleEvaluationUtil.js.map

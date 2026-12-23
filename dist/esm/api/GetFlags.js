@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { Flag, FlagApi } from './GetFlag.js';
+import { ApiEnum } from '../enums/ApiEnum.js';
 import { VariationModel } from '../models/campaign/VariationModel.js';
 import { ContextModel } from '../models/user/ContextModel.js';
 import { runWithGetFlagsBatchContext, supportsParallelGetFlagsBatches } from '../services/GetFlagsBatchContext.js';
@@ -21,6 +22,7 @@ import { createEventDispatchPolicy } from '../utils/EventDispatchPolicyUtil.js';
 import { getFeatureFlagBatches } from '../utils/megGroupPartitionUtil.js';
 import { isString } from '../utils/DataTypeUtil.js';
 import { getCurrentUnixTimestamp } from '../utils/FunctionUtil.js';
+import { notifyQaUserContext } from '../utils/QaAssistantChannel.js';
 /**
  * Browser-only promise queue to serialize getFlags calls.
  * Prevents tracking mode contamination when multiple calls execute concurrently without await.
@@ -94,8 +96,13 @@ async function evaluateBatch(evaluationBatch, baseContextCopy, serviceContainer,
             // MEG flags in the same batch must stay sequential. Independent batches can run in parallel.
             // Clone context per flag so gateway/segmentation mutations stay isolated.
             const contextModel = new ContextModel().modelFromDictionary({ ...baseContextCopy }, options);
+            // One user_context per flag so the QA panel can line up each getFlags evaluation.
+            notifyQaUserContext(serviceContainer, contextModel, {
+                api: ApiEnum.GET_FLAGS,
+                featureKey,
+            });
             try {
-                // Same evaluation path as single getFlag. Unknown/failed keys become disabled Flags.
+                // Same path as getFlag; unknown/failed keys become disabled Flags.
                 evaluatedFlagsInBatch[featureKey] = await FlagApi.get(featureKey, contextModel, serviceContainer);
             }
             catch {

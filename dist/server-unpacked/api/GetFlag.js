@@ -86,6 +86,8 @@ var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var DecisionUtil_1 = require("../utils/DecisionUtil");
 var FunctionUtil_1 = require("../utils/FunctionUtil");
 var LogMessageUtil_1 = require("../utils/LogMessageUtil");
+var FlagEvaluationReasonCodeEnum_1 = require("../enums/FlagEvaluationReasonCodeEnum");
+var FlagEvaluationReasonModel_1 = require("../models/FlagEvaluationReasonModel");
 var PromiseUtil_1 = require("../utils/PromiseUtil");
 var RuleEvaluationUtil_1 = require("../utils/RuleEvaluationUtil");
 var RetiredFlagUtil_1 = require("../utils/RetiredFlagUtil");
@@ -95,6 +97,9 @@ var constants_1 = require("../constants");
 var EventDispatchPolicyUtil_1 = require("../utils/EventDispatchPolicyUtil");
 var GetFlagsBatchContext_1 = require("../services/GetFlagsBatchContext");
 var HoldoutUtil_1 = require("../utils/HoldoutUtil");
+var FlagEvaluationReasonUtil_1 = require("../utils/FlagEvaluationReasonUtil");
+// QA helpers: skip stored decisions while qaMode is on, or after a force/reset.
+var QaSettingsOverrideUtil_1 = require("../utils/QaSettingsOverrideUtil");
 var ImpressionUtil_1 = require("../utils/ImpressionUtil");
 var DeferredImpressionCollector_1 = require("../utils/DeferredImpressionCollector");
 var ImpressionExposureUtil_1 = require("../utils/ImpressionExposureUtil");
@@ -263,11 +268,30 @@ var FlagApi = /** @class */ (function () {
      */
     FlagApi.get = function (featureKey, context, serviceContainer) {
         return __awaiter(this, void 0, void 0, function () {
+            var _this = this;
             return __generator(this, function (_a) {
                 // Keep this feature's deferred payloads separate from any parallel evaluation.
-                return [2 /*return*/, (0, DeferredImpressionCollector_1.runWithDeferredImpressionScope)(featureKey, function () {
-                        return FlagApi.evaluateFlag(featureKey, context, serviceContainer);
-                    })];
+                return [2 /*return*/, (0, DeferredImpressionCollector_1.runWithDeferredImpressionScope)(featureKey, function () { return __awaiter(_this, void 0, void 0, function () {
+                        var skipStoredDecision;
+                        return __generator(this, function (_a) {
+                            switch (_a.label) {
+                                case 0:
+                                    skipStoredDecision = serviceContainer.isQaMode() || (0, QaSettingsOverrideUtil_1.shouldSkipQaStoredDecision)(featureKey);
+                                    _a.label = 1;
+                                case 1:
+                                    _a.trys.push([1, , 3, 4]);
+                                    return [4 /*yield*/, FlagApi.evaluateFlag(featureKey, context, serviceContainer, skipStoredDecision)];
+                                case 2: return [2 /*return*/, _a.sent()];
+                                case 3:
+                                    // One-shot flag from QA reset/close is consumed here; qaMode keeps skipping storage every call.
+                                    if ((0, QaSettingsOverrideUtil_1.shouldSkipQaStoredDecision)(featureKey)) {
+                                        (0, QaSettingsOverrideUtil_1.consumeQaStoredDecisionSkip)(featureKey);
+                                    }
+                                    return [7 /*endfinally*/];
+                                case 4: return [2 /*return*/];
+                            }
+                        });
+                    }); })];
             });
         });
     };
@@ -278,14 +302,16 @@ var FlagApi = /** @class */ (function () {
      * @param featureKey - Feature key to evaluate.
      * @param context - User context for the evaluation.
      * @param serviceContainer - Shared SDK service container.
+     * @param skipStoredDecision - When true, ignore stored decisions for this evaluation.
      * @returns {Promise<Flag>} The evaluated flag, finalized for exposeResult().
      */
-    FlagApi.evaluateFlag = function (featureKey, context, serviceContainer) {
+    FlagApi.evaluateFlag = function (featureKey, context, serviceContainer, skipStoredDecision) {
         return __awaiter(this, void 0, void 0, function () {
-            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _a, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _b, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _c, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, qualifiedHoldoutNames, _d, holdoutPayloads_2, payload, _e, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _f, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, passedRolloutCampaign, variation, payload, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, _g, experimentRules_1, rule, _h, preSegmentationResult, whitelistedObject, updatedDecision, payload, campaign, variation, payload, payload, variationToReturn, variationModel;
-            var _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y;
-            return __generator(this, function (_z) {
-                switch (_z.label) {
+            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, lastSectionFailure, winningOutcome, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, _a, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _b, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _c, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _d, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations, qualifiedHoldoutNames, holdoutResult, _e, holdoutEvaluations_1, evaluation, holdout, result, _f, _g, _h, holdoutPayloads_2, payload, _j, holdoutEvaluations_2, evaluation, holdout, _k, _l, _m, _o, _p, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _q, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, rolloutSegmentPass, rolloutSegments, rolloutFailReasons, rolloutRuleFailed, passedRolloutCampaign, variation, rolloutSegments, payload, _r, _s, _t, _u, rolloutTrafficFailed, _v, _w, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, sectionCodeForRule, winningStageForRule, _x, experimentRules_1, rule, sectionCode, _y, preSegmentationResult, whitelistedObject, updatedDecision, payload, experimentSegmentPass, experimentSegments, experimentFailReasons, experimentRuleFailed, campaign, variation, experimentSegments, matchedSectionCode, _z, _0, _1, _2, payload, experimentTrafficFailed, _3, _4, payload, variationToReturn, variationModel;
+            var _5, _6, _7, _8, _9, _10;
+            var _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25;
+            return __generator(this, function (_26) {
+                switch (_26.label) {
                     case 0:
                         isEnabled = false;
                         rolloutVariationToReturn = null;
@@ -296,14 +322,14 @@ var FlagApi = /** @class */ (function () {
                         evaluatedFeatureMap = new Map();
                         notInHoldoutIds = [];
                         batchPayload = [];
-                        isSettingsDevModeEnabled = ((_k = (_j = serviceContainer.getSettings()) === null || _j === void 0 ? void 0 : _j.getDevMode) === null || _k === void 0 ? void 0 : _k.call(_j)) === true;
-                        isUserDevModeEnabled = ((_l = context === null || context === void 0 ? void 0 : context.getIsDevMode) === null || _l === void 0 ? void 0 : _l.call(context)) === true;
+                        isSettingsDevModeEnabled = ((_12 = (_11 = serviceContainer.getSettings()) === null || _11 === void 0 ? void 0 : _11.getDevMode) === null || _12 === void 0 ? void 0 : _12.call(_11)) === true;
+                        isUserDevModeEnabled = ((_13 = context === null || context === void 0 ? void 0 : context.getIsDevMode) === null || _13 === void 0 ? void 0 : _13.call(context)) === true;
                         isDevModeForUser = isSettingsDevModeEnabled && isUserDevModeEnabled;
                         eventDispatchPolicy = (0, EventDispatchPolicyUtil_1.getActiveEventDispatchPolicy)(serviceContainer);
-                        isTrackingSuppressed = !!(serviceContainer.getSuppressTrackingCalls() || ((_m = (0, GetFlagsBatchContext_1.getCurrentGetFlagsBatchContext)()) === null || _m === void 0 ? void 0 : _m.suppressTrackingCalls));
+                        isTrackingSuppressed = !!(serviceContainer.getSuppressTrackingCalls() || ((_14 = (0, GetFlagsBatchContext_1.getCurrentGetFlagsBatchContext)()) === null || _14 === void 0 ? void 0 : _14.suppressTrackingCalls));
                         isImpressionDispatchEnabled = !isDevModeForUser && eventDispatchPolicy.shouldDispatchImpressions && !isTrackingSuppressed;
                         shouldFireImpressionEvents = !isDevModeForUser && !isTrackingSuppressed;
-                        isTrackingUsageEnabled = ((_p = (_o = serviceContainer.getSettings()) === null || _o === void 0 ? void 0 : _o.getIsTrackingUsageEnabled) === null || _p === void 0 ? void 0 : _p.call(_o)) === true;
+                        isTrackingUsageEnabled = ((_16 = (_15 = serviceContainer.getSettings()) === null || _15 === void 0 ? void 0 : _15.getIsTrackingUsageEnabled) === null || _16 === void 0 ? void 0 : _16.call(_15)) === true;
                         isVariationShownFired = false;
                         feature = (0, FunctionUtil_1.getFeatureFromKey)(serviceContainer.getSettings(), featureKey);
                         decision = {
@@ -324,54 +350,60 @@ var FlagApi = /** @class */ (function () {
                             sId: context.getSessionId(),
                         };
                         storageService = new StorageService_1.StorageService(serviceContainer);
-                        return [4 /*yield*/, new StorageDecorator_1.StorageDecorator().getFeatureFromStorage(featureKey, context, storageService, serviceContainer)];
-                    case 1:
-                        storedData = _z.sent();
-                        storedIsInHoldoutId = (_q = storedData === null || storedData === void 0 ? void 0 : storedData.isInHoldoutId) !== null && _q !== void 0 ? _q : storedData === null || storedData === void 0 ? void 0 : storedData.holdoutGroupId;
-                        storedNotInHoldoutId = (_r = storedData === null || storedData === void 0 ? void 0 : storedData.notInHoldoutId) !== null && _r !== void 0 ? _r : [];
-                        if (!(storedIsInHoldoutId && ((0, DataTypeUtil_1.isArray)(storedIsInHoldoutId) ? storedIsInHoldoutId.length > 0 : true))) return [3 /*break*/, 9];
-                        applicableHoldouts = (0, HoldoutUtil_1.getApplicableHoldouts)(serviceContainer.getSettings(), feature.getId());
-                        if (!(applicableHoldouts.length > 0)) return [3 /*break*/, 9];
-                        _i = 0, applicableHoldouts_1 = applicableHoldouts;
-                        _z.label = 2;
+                        if (!skipStoredDecision) return [3 /*break*/, 1];
+                        _a = {};
+                        return [3 /*break*/, 3];
+                    case 1: return [4 /*yield*/, new StorageDecorator_1.StorageDecorator().getFeatureFromStorage(featureKey, context, storageService, serviceContainer)];
                     case 2:
-                        if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 9];
+                        _a = _26.sent();
+                        _26.label = 3;
+                    case 3:
+                        storedData = _a;
+                        storedIsInHoldoutId = (_17 = storedData === null || storedData === void 0 ? void 0 : storedData.isInHoldoutId) !== null && _17 !== void 0 ? _17 : storedData === null || storedData === void 0 ? void 0 : storedData.holdoutGroupId;
+                        storedNotInHoldoutId = (_18 = storedData === null || storedData === void 0 ? void 0 : storedData.notInHoldoutId) !== null && _18 !== void 0 ? _18 : [];
+                        if (!(storedIsInHoldoutId && ((0, DataTypeUtil_1.isArray)(storedIsInHoldoutId) ? storedIsInHoldoutId.length > 0 : true))) return [3 /*break*/, 11];
+                        applicableHoldouts = (0, HoldoutUtil_1.getApplicableHoldouts)(serviceContainer.getSettings(), feature.getId());
+                        if (!(applicableHoldouts.length > 0)) return [3 /*break*/, 11];
+                        _i = 0, applicableHoldouts_1 = applicableHoldouts;
+                        _26.label = 4;
+                    case 4:
+                        if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 11];
                         holdout = applicableHoldouts_1[_i];
-                        if (!storedIsInHoldoutId.includes(holdout.getId())) return [3 /*break*/, 8];
+                        if (!storedIsInHoldoutId.includes(holdout.getId())) return [3 /*break*/, 10];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_HOLDOUT_DECISION_FOUND, {
                             featureKey: featureKey,
                             userId: context.getId(),
                             holdoutId: storedIsInHoldoutId,
                         }));
                         return [4 /*yield*/, (0, HoldoutUtil_1.getMatchedHoldouts)(serviceContainer, feature, context, storedData)];
-                    case 3:
-                        _a = _z.sent(), matchedHoldouts = _a.matchedHoldouts, notMatchedHoldouts = _a.notMatchedHoldouts, holdoutPayloads = _a.holdoutPayloads;
+                    case 5:
+                        _b = _26.sent(), matchedHoldouts = _b.matchedHoldouts, notMatchedHoldouts = _b.notMatchedHoldouts, holdoutPayloads = _b.holdoutPayloads;
                         updatedHoldoutIds = __spreadArray(__spreadArray([], storedIsInHoldoutId, true), matchedHoldouts.map(function (holdout) { return holdout.getId(); }), true);
                         updatedNotInHoldoutIds = __spreadArray(__spreadArray([], storedNotInHoldoutId, true), notMatchedHoldouts.map(function (holdout) { return holdout.getId(); }), true);
                         // store the updated holdout ids in storage and push the updated not in holdout ids to the notInHoldoutIds array
-                        new StorageDecorator_1.StorageDecorator().setDataInStorage({
+                        persistGetFlagDecision(featureKey, {
                             featureKey: featureKey,
                             context: context,
                             isInHoldoutId: updatedHoldoutIds,
                             notInHoldoutId: updatedNotInHoldoutIds,
                         }, storageService, serviceContainer);
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 7];
-                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 4];
-                        for (_b = 0, holdoutPayloads_1 = holdoutPayloads; _b < holdoutPayloads_1.length; _b++) {
-                            payload = holdoutPayloads_1[_b];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 9];
+                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 6];
+                        for (_c = 0, holdoutPayloads_1 = holdoutPayloads; _c < holdoutPayloads_1.length; _c++) {
+                            payload = holdoutPayloads_1[_c];
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, payload.d.event.props.id, payload.d.event.props.variation, context, featureKey, payload);
                         }
-                        return [3 /*break*/, 7];
-                    case 4:
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 6];
-                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads)];
-                    case 5:
-                        _z.sent();
-                        return [3 /*break*/, 7];
+                        return [3 /*break*/, 9];
                     case 6:
-                        (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads);
-                        _z.label = 7;
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 8];
+                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads)];
                     case 7:
+                        _26.sent();
+                        return [3 /*break*/, 9];
+                    case 8:
+                        (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads);
+                        _26.label = 9;
+                    case 9:
                         // Decision served from holdout storage cache.
                         // The cached holdout variationShown is NOT re-fired, so server has no usage tracking signal.
                         // Send usage tracking call before returning.
@@ -387,15 +419,15 @@ var FlagApi = /** @class */ (function () {
                         }
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(false, context.getSessionId(), context.getUuid(), new VariationModel_1.VariationModel()), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
-                    case 8:
+                    case 10:
                         _i++;
-                        return [3 /*break*/, 2];
-                    case 9:
-                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.featureId) && (0, CampaignUtil_1.isFeatureIdPresentInSettings)(serviceContainer.getSettings(), storedData.featureId))) return [3 /*break*/, 14];
-                        if (!(storedData === null || storedData === void 0 ? void 0 : storedData.experimentVariationId)) return [3 /*break*/, 12];
-                        if (!storedData.experimentKey) return [3 /*break*/, 11];
+                        return [3 /*break*/, 4];
+                    case 11:
+                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.featureId) && (0, CampaignUtil_1.isFeatureIdPresentInSettings)(serviceContainer.getSettings(), storedData.featureId))) return [3 /*break*/, 16];
+                        if (!(storedData === null || storedData === void 0 ? void 0 : storedData.experimentVariationId)) return [3 /*break*/, 14];
+                        if (!storedData.experimentKey) return [3 /*break*/, 13];
                         variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
-                        if (!variation) return [3 /*break*/, 11];
+                        if (!variation) return [3 /*break*/, 13];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
@@ -405,9 +437,9 @@ var FlagApi = /** @class */ (function () {
                         decision.isUserPartOfCampaign = true;
                         // network calls for holdouts that are newly added in settings and are not present in storage
                         return [4 /*yield*/, (0, HoldoutUtil_1.sendNetworkCallsForNotInHoldouts)(serviceContainer, feature, context, decision, storedData, storageService)];
-                    case 10:
+                    case 12:
                         // network calls for holdouts that are newly added in settings and are not present in storage
-                        _z.sent();
+                        _26.sent();
                         // Experiment decision served from storage cache.
                         // variationShown is NOT re-fired for cached decisions, so server has no usage tracking signal.
                         // Send usage tracking call before returning.
@@ -422,13 +454,17 @@ var FlagApi = /** @class */ (function () {
                                 isEnabled: true,
                             });
                         }
+                        // Cached experiment decision served from storage cache.
+                        logFlagEvaluationResult(serviceContainer, featureKey, true, context, variation, undefined, {
+                            stage: 'storage',
+                        });
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(true, context.getSessionId(), context.getUuid(), variation), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
-                    case 11: return [3 /*break*/, 14];
-                    case 12:
-                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.rolloutKey) && (storedData === null || storedData === void 0 ? void 0 : storedData.rolloutId))) return [3 /*break*/, 14];
+                    case 13: return [3 /*break*/, 16];
+                    case 14:
+                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.rolloutKey) && (storedData === null || storedData === void 0 ? void 0 : storedData.rolloutId))) return [3 /*break*/, 16];
                         variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.rolloutKey, storedData.rolloutVariationId);
-                        if (!variation) return [3 /*break*/, 14];
+                        if (!variation) return [3 /*break*/, 16];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
@@ -440,16 +476,19 @@ var FlagApi = /** @class */ (function () {
                             userId: context.getId(),
                         }));
                         return [4 /*yield*/, (0, HoldoutUtil_1.sendNetworkCallsForNotInHoldouts)(serviceContainer, feature, context, decision, storedData, storageService)];
-                    case 13:
-                        updatedNotInHoldoutIds = _z.sent();
+                    case 15:
+                        updatedNotInHoldoutIds = _26.sent();
                         // push the updated not in holdout ids to the notInHoldoutIds array
                         notInHoldoutIds.push.apply(notInHoldoutIds, updatedNotInHoldoutIds);
                         // Rollout decision served from storage cache.
                         // variationShown is NOT re-fired for cached rollout decisions.
                         // Usage tracking call will be dispatched at the end if no other experiment rule matches.
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = variation;
+                        // Cached rollout decision served from storage cache.
+                        winningOutcome = { stage: 'storage' };
                         // fetchFlags only: rebuild the stored rollout (and previously stored holdouts).
                         // Experiment rules and the impact campaign are evaluated fresh below, so they are
                         // omitted here. No-op for getFlag / getFlags.
@@ -467,8 +506,8 @@ var FlagApi = /** @class */ (function () {
                         };
                         evaluatedFeatureMap.set(featureKey, featureInfo);
                         Object.assign(passedRulesInformation, featureInfo);
-                        _z.label = 14;
-                    case 14:
+                        _26.label = 16;
+                    case 16:
                         if (!(0, DataTypeUtil_1.isObject)(feature) || feature === undefined) {
                             isRetiredFlag = (0, RetiredFlagUtil_1.isFeatureFlagRetired)(featureKey, serviceContainer.getSettings());
                             shouldSendToDacdn = !isRetiredFlag;
@@ -478,22 +517,28 @@ var FlagApi = /** @class */ (function () {
                             // Feature key not found in settings (flag is OFF or not yet created).
                             // No variationShown possible. Send usage tracking call before rejecting.
                             sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget
+                            // log the evaluation result (Feature not found in settings)
+                            logFlagEvaluationResult(serviceContainer, featureKey, false, context, undefined, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.FEATURE_NOT_FOUND, {
+                                featureKey: featureKey,
+                                success: false,
+                                reasons: [{ type: 'featureExists', passed: false }],
+                            }));
                             deferredObject.reject({});
                             return [2 /*return*/, deferredObject.promise];
                         }
                         return [4 /*yield*/, serviceContainer.getSegmentationManager().setContextualData(serviceContainer, feature, context)];
-                    case 15:
-                        _z.sent();
-                        if (!!isEnabled) return [3 /*break*/, 22];
+                    case 17:
+                        _26.sent();
+                        if (!!isEnabled) return [3 /*break*/, 32];
                         return [4 /*yield*/, (0, HoldoutUtil_1.getMatchedHoldouts)(serviceContainer, feature, context, storedData)];
-                    case 16:
-                        _c = _z.sent(), matchedHoldouts = _c.matchedHoldouts, notMatchedHoldouts = _c.notMatchedHoldouts, holdoutPayloads = _c.holdoutPayloads;
+                    case 18:
+                        _d = _26.sent(), matchedHoldouts = _d.matchedHoldouts, notMatchedHoldouts = _d.notMatchedHoldouts, holdoutPayloads = _d.holdoutPayloads, holdoutEvaluations = _d.holdoutEvaluations;
                         decision.isPartOfHoldout = matchedHoldouts !== null && matchedHoldouts.length > 0;
                         if ((matchedHoldouts !== null && matchedHoldouts.length > 0) ||
                             (notMatchedHoldouts !== null && notMatchedHoldouts.length > 0)) {
                             decision.isHoldoutPresent = true;
                         }
-                        if (!(matchedHoldouts !== null && matchedHoldouts.length > 0)) return [3 /*break*/, 21];
+                        if (!(matchedHoldouts !== null && matchedHoldouts.length > 0)) return [3 /*break*/, 27];
                         qualifiedHoldoutNames = matchedHoldouts.map(function (holdout) { return holdout.getName(); }).join(',');
                         decision.holdoutIDs = matchedHoldouts.map(function (holdout) { return holdout.getId(); });
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_IN_HOLDOUT_GROUP, {
@@ -501,8 +546,36 @@ var FlagApi = /** @class */ (function () {
                             holdoutGroupName: qualifiedHoldoutNames,
                             featureKey: featureKey,
                         }));
-                        // Store holdout decision in storage
-                        new StorageDecorator_1.StorageDecorator().setDataInStorage({
+                        holdoutResult = void 0;
+                        _e = 0, holdoutEvaluations_1 = holdoutEvaluations;
+                        _26.label = 19;
+                    case 19:
+                        if (!(_e < holdoutEvaluations_1.length)) return [3 /*break*/, 22];
+                        evaluation = holdoutEvaluations_1[_e];
+                        holdout = evaluation.holdout;
+                        _f = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _g = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT];
+                        _5 = {
+                            featureKey: featureKey,
+                            success: !evaluation.isInHoldout,
+                            holdoutId: holdout.getId(),
+                            holdoutGroupName: holdout.getName()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildHoldoutEvaluationReasons)(evaluation, context, serviceContainer)];
+                    case 20:
+                        result = _f.apply(void 0, _g.concat([(_5.reasons = _26.sent(),
+                                _5)]));
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, result);
+                        if (evaluation.isInHoldout) {
+                            holdoutResult = result;
+                        }
+                        _26.label = 21;
+                    case 21:
+                        _e++;
+                        return [3 /*break*/, 19];
+                    case 22:
+                        lastSectionFailure = holdoutResult;
+                        persistGetFlagDecision(featureKey, {
                             featureKey: featureKey,
                             context: context,
                             isInHoldoutId: matchedHoldouts.map(function (holdout) { return holdout.getId(); }),
@@ -511,37 +584,64 @@ var FlagApi = /** @class */ (function () {
                         decision['isEnabled'] = false;
                         serviceContainer.getHooksService().set(decision);
                         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 20];
-                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 17];
-                        for (_d = 0, holdoutPayloads_2 = holdoutPayloads; _d < holdoutPayloads_2.length; _d++) {
-                            payload = holdoutPayloads_2[_d];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 26];
+                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 23];
+                        for (_h = 0, holdoutPayloads_2 = holdoutPayloads; _h < holdoutPayloads_2.length; _h++) {
+                            payload = holdoutPayloads_2[_h];
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, payload.d.event.props.id, payload.d.event.props.variation, context, featureKey, payload);
                         }
-                        return [3 /*break*/, 20];
-                    case 17:
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 19];
+                        return [3 /*break*/, 26];
+                    case 23:
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 25];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads)];
-                    case 18:
-                        _z.sent();
-                        return [3 /*break*/, 20];
-                    case 19:
+                    case 24:
+                        _26.sent();
+                        return [3 /*break*/, 26];
+                    case 25:
                         (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads);
-                        _z.label = 20;
-                    case 20:
+                        _26.label = 26;
+                    case 26:
                         // Holdout variationShown(variation=1) was fired above — server handles usage tracking.
                         // No explicit usage tracking call needed here.
+                        // log the evaluation result (User excluded due to holdout)
+                        logFlagEvaluationResult(serviceContainer, featureKey, false, context, undefined, holdoutResult);
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(false, context.getSessionId(), context.getUuid(), new VariationModel_1.VariationModel()), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
-                    case 21:
+                    case 27:
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_NOT_EXCLUDED_DUE_TO_HOLDOUT, {
                             featureKey: featureKey,
                             userId: context.getId(),
                         }));
+                        _j = 0, holdoutEvaluations_2 = holdoutEvaluations;
+                        _26.label = 28;
+                    case 28:
+                        if (!(_j < holdoutEvaluations_2.length)) return [3 /*break*/, 31];
+                        evaluation = holdoutEvaluations_2[_j];
+                        holdout = evaluation.holdout;
+                        _k = FlagEvaluationReasonModel_1.logFlagSectionResult;
+                        _l = [serviceContainer];
+                        _m = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _o = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT];
+                        _6 = {
+                            featureKey: featureKey,
+                            success: !evaluation.isInHoldout,
+                            holdoutId: holdout.getId(),
+                            holdoutGroupName: holdout.getName()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildHoldoutEvaluationReasons)(evaluation, context, serviceContainer)];
+                    case 29:
+                        _k.apply(void 0, _l.concat([_m.apply(void 0, _o.concat([(_6.reasons = _26.sent(),
+                                    _6)]))]));
+                        _26.label = 30;
+                    case 30:
+                        _j++;
+                        return [3 /*break*/, 28];
+                    case 31:
                         notInHoldoutIds.push.apply(notInHoldoutIds, notMatchedHoldouts.map(function (holdout) { return holdout.getId(); }));
                         if (shouldFireImpressionEvents) {
                             if (serviceContainer.getSettingsService().isGatewayServiceProvided) {
-                                for (_e = 0, holdoutPayloads_3 = holdoutPayloads; _e < holdoutPayloads_3.length; _e++) {
-                                    payload = holdoutPayloads_3[_e];
+                                for (_p = 0, holdoutPayloads_3 = holdoutPayloads; _p < holdoutPayloads_3.length; _p++) {
+                                    payload = holdoutPayloads_3[_p];
                                     (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, payload.d.event.props.id, payload.d.event.props.variation, context, featureKey, payload);
                                 }
                             }
@@ -555,32 +655,42 @@ var FlagApi = /** @class */ (function () {
                                 isVariationShownFired = true;
                             }
                         }
-                        _z.label = 22;
-                    case 22:
+                        _26.label = 32;
+                    case 32:
                         rollOutRules = (0, FunctionUtil_1.getSpecificRulesBasedOnType)(feature, CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT);
-                        if (!(rollOutRules.length > 0 && !isEnabled)) return [3 /*break*/, 44];
+                        if (!(rollOutRules.length > 0 && !isEnabled)) return [3 /*break*/, 59];
                         rolloutRulesToEvaluate = [];
-                        _f = 0, rollOutRules_1 = rollOutRules;
-                        _z.label = 23;
-                    case 23:
-                        if (!(_f < rollOutRules_1.length)) return [3 /*break*/, 38];
-                        rule = rollOutRules_1[_f];
+                        _q = 0, rollOutRules_1 = rollOutRules;
+                        _26.label = 33;
+                    case 33:
+                        if (!(_q < rollOutRules_1.length)) return [3 /*break*/, 49];
+                        rule = rollOutRules_1[_q];
                         return [4 /*yield*/, (0, RuleEvaluationUtil_1.evaluateRule)(serviceContainer, feature, rule, context, evaluatedFeatureMap, null, storageService, decision)];
-                    case 24:
-                        evaluateRuleResult = _z.sent();
+                    case 34:
+                        evaluateRuleResult = _26.sent();
                         isForceUserApplicable = evaluateRuleResult[constants_1.Constants.KEY_FORCED_USER_CHECK];
-                        whitelistedObject = evaluateRuleResult.whitelistedObject, updatedDecision = evaluateRuleResult.updatedDecision, payload = evaluateRuleResult.payload;
+                        whitelistedObject = evaluateRuleResult.whitelistedObject, updatedDecision = evaluateRuleResult.updatedDecision, payload = evaluateRuleResult.payload, rolloutSegmentPass = evaluateRuleResult.segmentPass;
                         Object.assign(decision, updatedDecision);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!isForceUserApplicable) return [3 /*break*/, 36];
-                        if (!((0, DataTypeUtil_1.isObject)(whitelistedObject) && Object.keys(whitelistedObject).length > 0)) return [3 /*break*/, 30];
+                        if (!isForceUserApplicable) return [3 /*break*/, 46];
+                        if (!((0, DataTypeUtil_1.isObject)(whitelistedObject) && Object.keys(whitelistedObject).length > 0)) return [3 /*break*/, 40];
                         // set the flag to true if the whitelisted object is not null and has some variations
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = whitelistedObject.variation;
+                        winningOutcome = winningFromCampaign('rollout', rule);
                         decision['isUserPartOfCampaign'] = true;
+                        // Log the rollout result (Forced user matched this rollout)
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: [{ type: 'whitelisting', passed: true }],
+                        }));
                         // set the evaluated feature map with the rollout id, rollout key, and rollout variation id
                         evaluatedFeatureMap.set(featureKey, {
                             rolloutId: rule.getId(),
@@ -588,21 +698,21 @@ var FlagApi = /** @class */ (function () {
                             rolloutVariationId: whitelistedObject.variationId,
                         });
                         _updateIntegrationsDecisionObject(rule, whitelistedObject.variation, passedRulesInformation, decision);
-                        if (!!isDevModeForUser) return [3 /*break*/, 29];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 28];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 26];
+                        if (!!isDevModeForUser) return [3 /*break*/, 39];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 38];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 36];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload)];
-                    case 25:
-                        _z.sent();
-                        return [3 /*break*/, 27];
-                    case 26:
+                    case 35:
+                        _26.sent();
+                        return [3 /*break*/, 37];
+                    case 36:
                         if (payload != null) {
                             // push payload to batch payload if gateway service is not provided
                             batchPayload.push(payload);
                         }
-                        _z.label = 27;
-                    case 27: return [3 /*break*/, 29];
-                    case 28:
+                        _26.label = 37;
+                    case 37: return [3 /*break*/, 39];
+                    case 38:
                         // send impression for variation shown
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload);
@@ -613,72 +723,99 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 29;
-                    case 29: return [3 /*break*/, 38];
-                    case 30:
+                        _26.label = 39;
+                    case 39: return [3 /*break*/, 49];
+                    case 40:
                         // if pre segment passed, then break the loop and check the traffic allocation
                         rolloutRulesToEvaluate.push(rule);
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 34];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 32];
-                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_s = rule.getVariations()[0]) === null || _s === void 0 ? void 0 : _s.getId(), context, featureKey, payload)];
-                    case 31:
-                        _z.sent();
-                        return [3 /*break*/, 33];
-                    case 32:
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 44];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 42];
+                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_19 = rule.getVariations()[0]) === null || _19 === void 0 ? void 0 : _19.getId(), context, featureKey, payload)];
+                    case 41:
+                        _26.sent();
+                        return [3 /*break*/, 43];
+                    case 42:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 33;
-                    case 33: return [3 /*break*/, 35];
-                    case 34:
+                        _26.label = 43;
+                    case 43: return [3 /*break*/, 45];
+                    case 44:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
-                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_t = rule.getVariations()[0]) === null || _t === void 0 ? void 0 : _t.getId(), context, featureKey, payload);
+                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_20 = rule.getVariations()[0]) === null || _20 === void 0 ? void 0 : _20.getId(), context, featureKey, payload);
                         }
                         else {
                             if (payload != null) {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 35;
-                    case 35:
+                        _26.label = 45;
+                    case 45:
                         evaluatedFeatureMap.set(featureKey, {
                             rolloutId: rule.getId(),
                             rolloutKey: rule.getKey(),
-                            rolloutVariationId: (_u = rule.getVariations()[0]) === null || _u === void 0 ? void 0 : _u.getId(),
+                            rolloutVariationId: (_21 = rule.getVariations()[0]) === null || _21 === void 0 ? void 0 : _21.getId(),
                         });
-                        return [3 /*break*/, 38];
-                    case 36: return [3 /*break*/, 37]; // if rule does not satisfy, then check for other ROLLOUT rules
-                    case 37:
-                        _f++;
-                        return [3 /*break*/, 23];
-                    case 38:
-                        if (!(rolloutRulesToEvaluate.length > 0)) return [3 /*break*/, 43];
+                        return [3 /*break*/, 49];
+                    case 46:
+                        rolloutSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(rule);
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: !!rolloutSegmentPass, segments: rolloutSegments }, context, serviceContainer)];
+                    case 47:
+                        rolloutFailReasons = _26.sent();
+                        // evaluateRule failed with empty/pass segments → forced-off or MEG (not traffic).
+                        if (rolloutSegmentPass) {
+                            rolloutFailReasons.push({
+                                type: 'whitelisting',
+                                passed: false,
+                                note: 'forced-off or MEG',
+                            });
+                        }
+                        rolloutRuleFailed = (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: rolloutFailReasons,
+                        });
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, rolloutRuleFailed);
+                        if (!isEnabled) {
+                            lastSectionFailure = rolloutRuleFailed;
+                        }
+                        return [3 /*break*/, 48]; // if rule does not satisfy, then check for other ROLLOUT rules
+                    case 48:
+                        _q++;
+                        return [3 /*break*/, 33];
+                    case 49:
+                        if (!(rolloutRulesToEvaluate.length > 0)) return [3 /*break*/, 58];
                         passedRolloutCampaign = new CampaignModel_1.CampaignModel().modelFromDictionary(rolloutRulesToEvaluate[0]);
                         variation = (0, DecisionUtil_1.evaluateTrafficAndGetVariation)(serviceContainer, passedRolloutCampaign, context);
-                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 43];
+                        rolloutSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(passedRolloutCampaign);
+                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 56];
                         isEnabled = true;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = variation;
                         decision['isUserPartOfCampaign'] = true;
+                        lastSectionFailure = undefined;
+                        winningOutcome = winningFromCampaign('rollout', passedRolloutCampaign);
                         _updateIntegrationsDecisionObject(passedRolloutCampaign, variation, passedRulesInformation, decision);
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 43];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 54];
                         payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, passedRolloutCampaign.getId(), variation.getId(), context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 42];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 40];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 53];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 51];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, passedRolloutCampaign.getId(), variation.getId(), context, featureKey, payload)];
-                    case 39:
-                        _z.sent();
-                        return [3 /*break*/, 41];
-                    case 40:
+                    case 50:
+                        _26.sent();
+                        return [3 /*break*/, 52];
+                    case 51:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 41;
-                    case 41: return [3 /*break*/, 43];
-                    case 42:
+                        _26.label = 52;
+                    case 52: return [3 /*break*/, 54];
+                    case 53:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, passedRolloutCampaign.getId(), variation.getId(), context, featureKey, payload);
                         }
@@ -687,61 +824,119 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 43;
-                    case 43: return [3 /*break*/, 45];
-                    case 44:
+                        _26.label = 54;
+                    case 54:
+                        _r = FlagEvaluationReasonModel_1.logFlagSectionResult;
+                        _s = [serviceContainer];
+                        _t = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _u = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT];
+                        _7 = {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: passedRolloutCampaign.getKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: true, segments: rolloutSegments }, context, serviceContainer)];
+                    case 55:
+                        _r.apply(void 0, _s.concat([_t.apply(void 0, _u.concat([(_7.reasons = _26.sent(),
+                                    _7)]))]));
+                        return [3 /*break*/, 58];
+                    case 56:
+                        _v = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _w = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT];
+                        _8 = {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: passedRolloutCampaign.getKey(),
+                            ruleKey: passedRolloutCampaign.getRuleKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: false, segments: rolloutSegments }, context, serviceContainer)];
+                    case 57:
+                        rolloutTrafficFailed = _v.apply(void 0, _w.concat([(_8.reasons = _26.sent(),
+                                _8)]));
+                        lastSectionFailure = rolloutTrafficFailed;
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, rolloutTrafficFailed);
+                        _26.label = 58;
+                    case 58: return [3 /*break*/, 60];
+                    case 59:
                         if (rollOutRules.length === 0) {
                             serviceContainer
                                 .getLogManager()
                                 .debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT));
                             shouldCheckForExperimentsRules = true;
                         }
-                        _z.label = 45;
-                    case 45:
-                        if (!shouldCheckForExperimentsRules) return [3 /*break*/, 61];
+                        _26.label = 60;
+                    case 60:
+                        // No rollout rules in settings — one info line for QA, then experiments.
+                        if (shouldCheckForExperimentsRules && rollOutRules.length === 0) {
+                            (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                                featureKey: featureKey,
+                                success: true,
+                                reasons: [{ type: 'rolloutRules', passed: true, note: 'none configured' }],
+                            }));
+                        }
+                        if (!shouldCheckForExperimentsRules) return [3 /*break*/, 83];
                         experimentRulesToEvaluate = [];
                         experimentRules = (0, FunctionUtil_1.getAllExperimentRules)(feature);
                         megGroupWinnerCampaigns = new Map();
-                        _g = 0, experimentRules_1 = experimentRules;
-                        _z.label = 46;
-                    case 46:
-                        if (!(_g < experimentRules_1.length)) return [3 /*break*/, 56];
-                        rule = experimentRules_1[_g];
+                        sectionCodeForRule = function (rule) {
+                            return rule.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE
+                                ? FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.PERSONALIZE_RESULT
+                                : FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT;
+                        };
+                        winningStageForRule = function (rule) {
+                            return rule.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE ? 'personalize' : 'experiment';
+                        };
+                        _x = 0, experimentRules_1 = experimentRules;
+                        _26.label = 61;
+                    case 61:
+                        if (!(_x < experimentRules_1.length)) return [3 /*break*/, 72];
+                        rule = experimentRules_1[_x];
+                        sectionCode = sectionCodeForRule(rule);
                         return [4 /*yield*/, (0, RuleEvaluationUtil_1.evaluateRule)(serviceContainer, feature, rule, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision)];
-                    case 47:
-                        _h = _z.sent(), preSegmentationResult = _h.preSegmentationResult, whitelistedObject = _h.whitelistedObject, updatedDecision = _h.updatedDecision, payload = _h.payload;
+                    case 62:
+                        _y = _26.sent(), preSegmentationResult = _y.preSegmentationResult, whitelistedObject = _y.whitelistedObject, updatedDecision = _y.updatedDecision, payload = _y.payload, experimentSegmentPass = _y.segmentPass;
                         Object.assign(decision, updatedDecision);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!preSegmentationResult) return [3 /*break*/, 54];
-                        if (!(whitelistedObject === null)) return [3 /*break*/, 48];
+                        if (!preSegmentationResult) return [3 /*break*/, 69];
+                        if (!(whitelistedObject === null)) return [3 /*break*/, 63];
                         // whitelistedObject will be null if pre segment passed but whitelisting failed
                         experimentRulesToEvaluate.push(rule);
-                        return [3 /*break*/, 53];
-                    case 48:
+                        return [3 /*break*/, 68];
+                    case 63:
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         decision['isUserPartOfCampaign'] = true;
                         experimentVariationToReturn = whitelistedObject.variation;
+                        winningOutcome = winningFromCampaign(winningStageForRule(rule), rule);
+                        // QA section: forced user matched this experiment / personalize rule.
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(sectionCode, {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: [{ type: 'whitelisting', passed: true }],
+                        }));
                         Object.assign(passedRulesInformation, {
                             experimentId: rule.getId(),
                             experimentKey: rule.getKey(),
                             experimentVariationId: whitelistedObject.variationId,
                         });
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 53];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 52];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 50];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 68];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 67];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 65];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload)];
-                    case 49:
-                        _z.sent();
-                        return [3 /*break*/, 51];
-                    case 50:
+                    case 64:
+                        _26.sent();
+                        return [3 /*break*/, 66];
+                    case 65:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 51;
-                    case 51: return [3 /*break*/, 53];
-                    case 52:
+                        _26.label = 66;
+                    case 66: return [3 /*break*/, 68];
+                    case 67:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload);
                         }
@@ -750,39 +945,77 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 53;
-                    case 53: return [3 /*break*/, 56];
-                    case 54: return [3 /*break*/, 55];
-                    case 55:
-                        _g++;
-                        return [3 /*break*/, 46];
-                    case 56:
-                        if (!(experimentRulesToEvaluate.length > 0)) return [3 /*break*/, 61];
+                        _26.label = 68;
+                    case 68: return [3 /*break*/, 72];
+                    case 69:
+                        experimentSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(rule);
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: !!experimentSegmentPass, segments: experimentSegments }, context, serviceContainer)];
+                    case 70:
+                        experimentFailReasons = _26.sent();
+                        // Segments passed but rule failed → often MEG (mutual exclusion group).
+                        if (experimentSegmentPass) {
+                            experimentFailReasons.push((0, FlagEvaluationReasonUtil_1.buildMegFailureReasonItem)(serviceContainer.getSettings(), rule, megGroupWinnerCampaigns));
+                        }
+                        experimentRuleFailed = (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(sectionCode, {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: experimentFailReasons,
+                        });
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, experimentRuleFailed);
+                        if (!isEnabled) {
+                            lastSectionFailure = experimentRuleFailed;
+                        }
+                        return [3 /*break*/, 71];
+                    case 71:
+                        _x++;
+                        return [3 /*break*/, 61];
+                    case 72:
+                        if (!(experimentRulesToEvaluate.length > 0)) return [3 /*break*/, 82];
                         campaign = new CampaignModel_1.CampaignModel().modelFromDictionary(experimentRulesToEvaluate[0]);
                         variation = (0, DecisionUtil_1.evaluateTrafficAndGetVariation)(serviceContainer, campaign, context);
-                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 61];
+                        experimentSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(campaign);
+                        matchedSectionCode = sectionCodeForRule(campaign);
+                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 79];
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         decision['isUserPartOfCampaign'] = true;
                         experimentVariationToReturn = variation;
+                        winningOutcome = winningFromCampaign(winningStageForRule(campaign), campaign);
                         _updateIntegrationsDecisionObject(campaign, variation, passedRulesInformation, decision);
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 61];
+                        _z = FlagEvaluationReasonModel_1.logFlagSectionResult;
+                        _0 = [serviceContainer];
+                        _1 = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _2 = [matchedSectionCode];
+                        _9 = {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: campaign.getKey(),
+                            ruleKey: campaign.getRuleKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: true, segments: experimentSegments }, context, serviceContainer)];
+                    case 73:
+                        _z.apply(void 0, _0.concat([_1.apply(void 0, _2.concat([(_9.reasons = _26.sent(),
+                                    _9)]))]));
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 78];
                         payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, campaign.getId(), variation.getId(), context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 60];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 58];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 77];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 75];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, campaign.getId(), variation.getId(), context, featureKey, payload)];
-                    case 57:
-                        _z.sent();
-                        return [3 /*break*/, 59];
-                    case 58:
+                    case 74:
+                        _26.sent();
+                        return [3 /*break*/, 76];
+                    case 75:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 59;
-                    case 59: return [3 /*break*/, 61];
-                    case 60:
+                        _26.label = 76;
+                    case 76: return [3 /*break*/, 78];
+                    case 77:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, campaign.getId(), variation.getId(), context, featureKey, payload);
                         }
@@ -791,15 +1024,42 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 61;
-                    case 61:
-                        // If flag is enabled, store it in data
+                        _26.label = 78;
+                    case 78: return [3 /*break*/, 81];
+                    case 79:
+                        if (!!isEnabled) return [3 /*break*/, 81];
+                        _3 = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _4 = [matchedSectionCode];
+                        _10 = {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: campaign.getKey(),
+                            ruleKey: campaign.getRuleKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: false, segments: experimentSegments }, context, serviceContainer)];
+                    case 80:
+                        experimentTrafficFailed = _3.apply(void 0, _4.concat([(_10.reasons = _26.sent(),
+                                _10)]));
+                        lastSectionFailure = experimentTrafficFailed;
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, experimentTrafficFailed);
+                        _26.label = 81;
+                    case 81: return [3 /*break*/, 83];
+                    case 82:
+                        if (experimentRules.length === 0) {
+                            (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT, {
+                                featureKey: featureKey,
+                                success: true,
+                                reasons: [{ type: 'experimentRules', passed: true, note: 'none configured' }],
+                            }));
+                        }
+                        _26.label = 83;
+                    case 83:
+                        // Persist decision (skipped in QA — persistGetFlagDecision).
                         if (isEnabled) {
-                            // set storage data
-                            new StorageDecorator_1.StorageDecorator().setDataInStorage(__assign(__assign({ featureKey: featureKey, featureId: feature.getId(), context: context }, passedRulesInformation), { notInHoldoutId: notInHoldoutIds }), storageService, serviceContainer);
+                            persistGetFlagDecision(featureKey, __assign(__assign({ featureKey: featureKey, featureId: feature.getId(), context: context }, passedRulesInformation), { notInHoldoutId: notInHoldoutIds }), storageService, serviceContainer);
                         }
                         else {
-                            new StorageDecorator_1.StorageDecorator().setDataInStorage({
+                            persistGetFlagDecision(featureKey, {
                                 featureKey: featureKey,
                                 context: context,
                                 notInHoldoutId: notInHoldoutIds,
@@ -818,7 +1078,7 @@ var FlagApi = /** @class */ (function () {
                             // send debug event
                             (0, DebuggerServiceUtil_1.sendDebugEventToWingify)(serviceContainer, debugEventProps);
                         }
-                        if (!((_v = feature.getImpactCampaign()) === null || _v === void 0 ? void 0 : _v.getCampaignId())) return [3 /*break*/, 66];
+                        if (!((_22 = feature.getImpactCampaign()) === null || _22 === void 0 ? void 0 : _22.getCampaignId())) return [3 /*break*/, 88];
                         if (isImpressionDispatchEnabled) {
                             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.IMPACT_ANALYSIS, {
                                 userId: context.getId(),
@@ -826,59 +1086,61 @@ var FlagApi = /** @class */ (function () {
                                 status: isEnabled ? 'enabled' : 'disabled',
                             }));
                         }
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 66];
-                        payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, (_w = feature.getImpactCampaign()) === null || _w === void 0 ? void 0 : _w.getCampaignId(), isEnabled ? 2 : 1, context);
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 88];
+                        payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, (_23 = feature.getImpactCampaign()) === null || _23 === void 0 ? void 0 : _23.getCampaignId(), isEnabled ? 2 : 1, context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 65];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 63];
-                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_x = feature.getImpactCampaign()) === null || _x === void 0 ? void 0 : _x.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload)];
-                    case 62:
-                        _z.sent();
-                        return [3 /*break*/, 64];
-                    case 63:
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 87];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 85];
+                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_24 = feature.getImpactCampaign()) === null || _24 === void 0 ? void 0 : _24.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload)];
+                    case 84:
+                        _26.sent();
+                        return [3 /*break*/, 86];
+                    case 85:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 64;
-                    case 64: return [3 /*break*/, 66];
-                    case 65:
+                        _26.label = 86;
+                    case 86: return [3 /*break*/, 88];
+                    case 87:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
-                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_y = feature.getImpactCampaign()) === null || _y === void 0 ? void 0 : _y.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload);
+                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_25 = feature.getImpactCampaign()) === null || _25 === void 0 ? void 0 : _25.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload);
                         }
                         else {
                             if (payload != null) {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 66;
-                    case 66:
-                        if (!!isVariationShownFired) return [3 /*break*/, 69];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 68];
+                        _26.label = 88;
+                    case 88:
+                        if (!!isVariationShownFired) return [3 /*break*/, 91];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 90];
                         return [4 /*yield*/, sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey, true)];
-                    case 67:
-                        _z.sent();
-                        return [3 /*break*/, 69];
-                    case 68:
+                    case 89:
+                        _26.sent();
+                        return [3 /*break*/, 91];
+                    case 90:
                         sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget
-                        _z.label = 69;
-                    case 69:
+                        _26.label = 91;
+                    case 91:
                         variationToReturn = experimentVariationToReturn !== null && experimentVariationToReturn !== void 0 ? experimentVariationToReturn : rolloutVariationToReturn;
                         variationModel = variationToReturn
                             ? new VariationModel_1.VariationModel().modelFromDictionary(variationToReturn)
                             : new VariationModel_1.VariationModel();
-                        if (!(!serviceContainer.getSettingsService().isGatewayServiceProvided && batchPayload.length > 0)) return [3 /*break*/, 72];
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 72];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 71];
+                        // Summary for logs + QA panel (sections above are the step-by-step detail).
+                        logFlagEvaluationResult(serviceContainer, featureKey, isEnabled, context, variationModel, isEnabled ? undefined : lastSectionFailure, isEnabled ? winningOutcome : undefined);
+                        if (!(!serviceContainer.getSettingsService().isGatewayServiceProvided && batchPayload.length > 0)) return [3 /*break*/, 94];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 94];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 93];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, batchPayload)];
-                    case 70:
-                        _z.sent();
-                        return [3 /*break*/, 72];
-                    case 71:
+                    case 92:
+                        _26.sent();
+                        return [3 /*break*/, 94];
+                    case 93:
                         (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, batchPayload);
-                        _z.label = 72;
-                    case 72:
+                        _26.label = 94;
+                    case 94:
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(isEnabled, context.getSessionId(), context.getUuid(), variationModel), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
                 }
@@ -889,6 +1151,43 @@ var FlagApi = /** @class */ (function () {
 }());
 exports.FlagApi = FlagApi;
 // Not PRIVATE methods but helper methods. If need be, move them to some util file to be reused by other API(s)
+/** Save getFlag outcome to client storage. No-op in QA mode or for QA-forced flags. */
+function persistGetFlagDecision(featureKey, data, storageService, serviceContainer) {
+    if (serviceContainer.isQaMode()) {
+        return;
+    }
+    if ((0, QaSettingsOverrideUtil_1.isQaOverriddenFeature)(featureKey)) {
+        return;
+    }
+    new StorageDecorator_1.StorageDecorator().setDataInStorage(data, storageService, serviceContainer);
+}
+/** Which rule stage won (rollout / experiment / personalize) for the final QA summary. */
+function winningFromCampaign(stage, campaign) {
+    return {
+        stage: stage,
+        campaignKey: campaign.getKey(),
+        ruleKey: campaign.getRuleKey(),
+    };
+}
+/** One-line final result (enabled + variation, or disabled + last failure). Sent to QA panel in qaMode. */
+function logFlagEvaluationResult(serviceContainer, featureKey, isEnabled, context, variation, failureReason, winningOutcome) {
+    var variationKey = variation && typeof variation.getKey === 'function'
+        ? variation.getKey()
+        : undefined;
+    var reason = isEnabled
+        ? (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EVALUATED, __assign(__assign(__assign(__assign({ featureKey: featureKey, success: true }, ((winningOutcome === null || winningOutcome === void 0 ? void 0 : winningOutcome.stage) ? { winningStage: winningOutcome.stage } : {})), ((winningOutcome === null || winningOutcome === void 0 ? void 0 : winningOutcome.campaignKey) ? { campaignKey: winningOutcome.campaignKey } : {})), ((winningOutcome === null || winningOutcome === void 0 ? void 0 : winningOutcome.ruleKey) ? { ruleKey: winningOutcome.ruleKey } : {})), (variationKey !== undefined && variationKey !== null ? { variationKey: variationKey } : {})))
+        : (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)((failureReason && failureReason.code) || FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.NO_WINNER, {
+            featureKey: featureKey,
+            success: false,
+            failed_reason: failureReason ||
+                (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.NO_WINNER, {
+                    featureKey: featureKey,
+                    success: false,
+                    reasons: [],
+                }),
+        });
+    (0, FlagEvaluationReasonModel_1.logFlagFinalEvaluationResult)(serviceContainer, featureKey, isEnabled, context.getId(), reason);
+}
 function _updateIntegrationsDecisionObject(campaign, variation, passedRulesInformation, decision) {
     if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT) {
         Object.assign(passedRulesInformation, {

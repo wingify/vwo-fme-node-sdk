@@ -25,6 +25,7 @@ import { Constants } from '../constants/index.js';
 import { sendDebugEventToWingify } from './DebuggerServiceUtil.js';
 import { applyDaCdnControlFromNetworkResponse, createNetWorkAndRetryDebugEvent } from './NetworkUtil.js';
 import { EventEnum } from '../enums/EventEnum.js';
+import { notifyQaDacdnEvent } from './QaAssistantChannel.js';
 export class BatchEventsDispatcher {
     static async dispatch(serviceContainer, payload, flushCallback, queryParams) {
         return await this.sendPostApiRequest(serviceContainer, queryParams, payload, flushCallback);
@@ -36,6 +37,18 @@ export class BatchEventsDispatcher {
      * @returns A promise that resolves to a void.
      */
     static async sendPostApiRequest(serviceContainer, properties, payload, flushCallback) {
+        // Send each event to the QA panel.
+        const events = payload?.ev;
+        if (Array.isArray(events)) {
+            for (const entry of events) {
+                notifyQaDacdnEvent(serviceContainer, entry?.d?.event?.name, entry);
+            }
+        }
+        // If QA mode is on, skip the batch HTTP POST. Report success so the queue can clear.
+        if (serviceContainer.isQaMode()) {
+            flushCallback(null, payload);
+            return Promise.resolve({ status: 'success', events: payload });
+        }
         const deferred = new Deferred();
         const retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
         const headers = {};

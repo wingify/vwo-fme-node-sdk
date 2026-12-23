@@ -64,6 +64,7 @@ var constants_1 = require("../constants");
 var DebuggerServiceUtil_1 = require("./DebuggerServiceUtil");
 var NetworkUtil_1 = require("./NetworkUtil");
 var EventEnum_1 = require("../enums/EventEnum");
+var QaAssistantChannel_1 = require("./QaAssistantChannel");
 var BatchEventsDispatcher = /** @class */ (function () {
     function BatchEventsDispatcher() {
     }
@@ -85,9 +86,22 @@ var BatchEventsDispatcher = /** @class */ (function () {
      */
     BatchEventsDispatcher.sendPostApiRequest = function (serviceContainer, properties, payload, flushCallback) {
         return __awaiter(this, void 0, void 0, function () {
-            var deferred, retryConfig, headers, request, _a, variationShownCount, setAttributeCount, customEventCount, extraData;
+            var events, _i, events_1, entry, deferred, retryConfig, headers, request, _a, variationShownCount, setAttributeCount, customEventCount, extraData;
             var _this = this;
-            return __generator(this, function (_b) {
+            var _b, _c;
+            return __generator(this, function (_d) {
+                events = payload === null || payload === void 0 ? void 0 : payload.ev;
+                if (Array.isArray(events)) {
+                    for (_i = 0, events_1 = events; _i < events_1.length; _i++) {
+                        entry = events_1[_i];
+                        (0, QaAssistantChannel_1.notifyQaDacdnEvent)(serviceContainer, (_c = (_b = entry === null || entry === void 0 ? void 0 : entry.d) === null || _b === void 0 ? void 0 : _b.event) === null || _c === void 0 ? void 0 : _c.name, entry);
+                    }
+                }
+                // If QA mode is on, skip the batch HTTP POST. Report success so the queue can clear.
+                if (serviceContainer.isQaMode()) {
+                    flushCallback(null, payload);
+                    return [2 /*return*/, Promise.resolve({ status: 'success', events: payload })];
+                }
                 deferred = new PromiseUtil_1.Deferred();
                 retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
                 headers = {};
@@ -204,8 +218,8 @@ var BatchEventsDispatcher = /** @class */ (function () {
         var counts = { variationShownCount: 0, setAttributeCount: 0, customEventCount: 0 };
         var standardEventNames = new Set(Object.values(EventEnum_1.EventEnum));
         var events = (_a = payload === null || payload === void 0 ? void 0 : payload.ev) !== null && _a !== void 0 ? _a : [];
-        for (var _i = 0, events_1 = events; _i < events_1.length; _i++) {
-            var entry = events_1[_i];
+        for (var _i = 0, events_2 = events; _i < events_2.length; _i++) {
+            var entry = events_2[_i];
             var name_1 = (_c = (_b = entry === null || entry === void 0 ? void 0 : entry.d) === null || _b === void 0 ? void 0 : _b.event) === null || _c === void 0 ? void 0 : _c.name;
             if (!name_1) {
                 continue;

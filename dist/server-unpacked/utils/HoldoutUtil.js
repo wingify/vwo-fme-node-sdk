@@ -93,7 +93,7 @@ function getApplicableHoldouts(settings, featureId) {
  */
 function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
     return __awaiter(this, void 0, void 0, function () {
-        var settings, isInHoldoutIds, notInHoldoutIds, alreadyEvaluatedHoldoutIds, featureId, applicableHoldouts, notMatchedHoldouts, matchedHoldouts, holdoutPayloads, _i, applicableHoldouts_1, holdout, segments, segmentPass, variationId, isInHoldout, hashKey, bucket, payload;
+        var settings, isInHoldoutIds, notInHoldoutIds, alreadyEvaluatedHoldoutIds, featureId, applicableHoldouts, notMatchedHoldouts, matchedHoldouts, holdoutPayloads, holdoutEvaluations, _i, applicableHoldouts_1, holdout, segments, segmentPass, variationId, isInHoldout, hashKey, bucket, payload;
         var _a, _b;
         return __generator(this, function (_c) {
             switch (_c.label) {
@@ -106,10 +106,12 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     applicableHoldouts = getApplicableHoldouts(settings, featureId);
                     notMatchedHoldouts = [];
                     // if there are no applicable holdouts, return null
-                    if (!applicableHoldouts.length)
-                        return [2 /*return*/, { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [] }];
+                    if (!applicableHoldouts.length) {
+                        return [2 /*return*/, { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [], holdoutEvaluations: [] }];
+                    }
                     matchedHoldouts = [];
                     holdoutPayloads = [];
+                    holdoutEvaluations = [];
                     _i = 0, applicableHoldouts_1 = applicableHoldouts;
                     _c.label = 1;
                 case 1:
@@ -148,6 +150,8 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                         }));
                         variationId = index_1.Constants.VARIATION_NOT_PART_OF_HOLDOUT; // NOT IN holdout
                         notMatchedHoldouts.push(holdout);
+                        // Segmentation failed: user is not in holdout. QA reasons will show the failed segments.
+                        holdoutEvaluations.push({ holdout: holdout, isInHoldout: false, segmentPass: false });
                     }
                     else {
                         hashKey = "".concat(settings.getAccountId(), "_").concat(holdout.getId(), "_").concat(context.getId());
@@ -175,6 +179,12 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                             }));
                             notMatchedHoldouts.push(holdout);
                         }
+                        // Segmentation passed; traffic decided in vs out. QA logs both checks.
+                        holdoutEvaluations.push({
+                            holdout: holdout,
+                            isInHoldout: isInHoldout,
+                            segmentPass: true,
+                        });
                     }
                     payload = (0, NetworkUtil_1.createHoldoutPayload)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, holdout.getId(), // campaignId is the holdoutId
                     variationId, // 1 if IN holdout, 2 if NOT IN holdout
@@ -188,6 +198,7 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                         matchedHoldouts: matchedHoldouts,
                         notMatchedHoldouts: notMatchedHoldouts,
                         holdoutPayloads: holdoutPayloads,
+                        holdoutEvaluations: holdoutEvaluations,
                     }];
             }
         });

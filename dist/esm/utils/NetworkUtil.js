@@ -31,6 +31,7 @@ import { sendDebugEventToWingify } from './DebuggerServiceUtil.js';
 import { ApiEnum } from '../enums/ApiEnum.js';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum.js';
 import { SDKMetaUtil } from './SDKMetaUtil.js';
+import { notifyQaDacdnEvent } from './QaAssistantChannel.js';
 /**
  * Constructs the settings path with API key and account ID.
  * @param {string} sdkKey - The API key.
@@ -358,6 +359,11 @@ export function getTrackingUsagePayloadData(serviceContainer, context) {
  * @param {string} userId - User ID.
  */
 export async function sendPostApiRequest(serviceContainer, properties, payload, userId, eventProperties = {}, campaignInfo = {}) {
+    // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+    if (serviceContainer.isQaMode()) {
+        notifyQaDacdnEvent(serviceContainer, properties?.en, payload);
+        return;
+    }
     const retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
     const isGatewayServiceConfigured = Boolean(serviceContainer.getWingifyOptions()?.gatewayService);
     const headers = {};
@@ -566,6 +572,11 @@ export function getDebuggerEventPayload(settingsService, eventProps = {}) {
  * @returns A promise that resolves to the response from the server.
  */
 export async function sendEvent(serviceContainer, properties, payload, eventName) {
+    // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+    if (serviceContainer.isQaMode()) {
+        notifyQaDacdnEvent(serviceContainer, eventName || properties?.en, payload);
+        return Promise.resolve(false);
+    }
     // Create a new deferred object to manage promise resolution
     const deferredObject = new Deferred();
     const isGatewayServiceConfigured = Boolean(serviceContainer.getWingifyOptions()?.gatewayService);

@@ -46,7 +46,9 @@ export const checkWhitelistingAndPreSeg = async (
   megGroupWinnerCampaigns: Map<number, any>,
   storageService: IStorageService,
   decision: any,
-): Promise<[boolean, any]> => {
+): Promise<[boolean, any, boolean]> => {
+  // Third value is segmentPass: true/false from pre-segmentation (or MEG path).
+  // GetFlag uses it for QA reason logs without calling validateSegmentation again.
   const vwoUserId = getUUID(context.getId(), serviceContainer.getSettings().getAccountId());
   const campaignId = campaign.getId();
 
@@ -73,12 +75,13 @@ export const checkWhitelistingAndPreSeg = async (
             campaignKey: _forceCampaignKey(campaign),
           }),
         );
-        return [false, null];
+        // Third value: campaign pre-seg was not the failure (forced off).
+        return [false, null, true];
       }
 
       const whitelistedVariation = await _checkCampaignWhitelisting(campaign, context, serviceContainer);
       if (whitelistedVariation && Object.keys(whitelistedVariation).length > 0) {
-        return [true, whitelistedVariation];
+        return [true, whitelistedVariation, true];
       }
     } else {
       serviceContainer.getLogManager().info(
@@ -112,16 +115,16 @@ export const checkWhitelistingAndPreSeg = async (
     if (campaign.getType() === CampaignTypeEnum.AB) {
       // check if the campaign is the winner of the group
       if (groupWinnerCampaignId === campaignId) {
-        return [true, null];
+        return [true, null, true];
       }
     } else if (campaign.getType() === CampaignTypeEnum.PERSONALIZE) {
       // check if the campaign is the winner of the group
       if (groupWinnerCampaignId === campaignId + '_' + campaign.getVariations()[0].getId()) {
-        return [true, null];
+        return [true, null, true];
       }
     }
     // as group is already evaluated, no need to check again, return false directly
-    return [false, null];
+    return [false, null, true];
   } else if (groupId) {
     // check in storage if the group is already evaluated for the user
     const storedData: Record<any, any> = await new StorageDecorator().getFeatureFromStorage(
@@ -142,14 +145,14 @@ export const checkWhitelistingAndPreSeg = async (
         if (campaign.getType() === CampaignTypeEnum.PERSONALIZE) {
           if (storedData.experimentVariationId === campaign.getVariations()[0].getId()) {
             // if personalise then check if the reqeusted variation is the winner
-            return [true, null];
+            return [true, null, true];
           } else {
             // if requested variation is not the winner then set the winner campaign in the map and return
             megGroupWinnerCampaigns.set(groupId, storedData.experimentId + '_' + storedData.experimentVariationId);
-            return [false, null];
+            return [false, null, true];
           }
         } else {
-          return [true, null];
+          return [true, null, true];
         }
       }
       if (storedData.experimentVariationId != -1) {
@@ -157,7 +160,7 @@ export const checkWhitelistingAndPreSeg = async (
       } else {
         megGroupWinnerCampaigns.set(groupId, storedData.experimentId);
       }
-      return [false, null];
+      return [false, null, true];
     }
   }
 
@@ -181,14 +184,14 @@ export const checkWhitelistingAndPreSeg = async (
 
     if (winnerCampaign && winnerCampaign.id === campaignId) {
       if (winnerCampaign.type === CampaignTypeEnum.AB) {
-        return [true, null];
+        return [true, null, true];
       } else {
         // if personalise then check if the reqeusted variation is the winner
         if (winnerCampaign.variations[0].id === campaign.getVariations()[0].getId()) {
-          return [true, null];
+          return [true, null, true];
         } else {
           megGroupWinnerCampaigns.set(groupId, winnerCampaign.id + '_' + winnerCampaign.variations[0].id);
-          return [false, null];
+          return [false, null, true];
         }
       }
     } else if (winnerCampaign) {
@@ -197,13 +200,13 @@ export const checkWhitelistingAndPreSeg = async (
       } else {
         megGroupWinnerCampaigns.set(groupId, winnerCampaign.id + '_' + winnerCampaign.variations[0].id);
       }
-      return [false, null];
+      return [false, null, true];
     }
     megGroupWinnerCampaigns.set(groupId, -1);
-    return [false, null];
+    return [false, null, true];
   }
 
-  return [isPreSegmentationPassed, null];
+  return [isPreSegmentationPassed, null, isPreSegmentationPassed];
 };
 
 export const evaluateTrafficAndGetVariation = (

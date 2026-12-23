@@ -170,6 +170,35 @@ export declare class WingifyClient implements IWingifyClient {
     controlApplyMode?: SettingsControlApplyMode,
   ): Promise<void>;
   /**
+   * Apply a QA-mutated settings object to live settings only.
+   *
+   * `preserveOriginalSettings=true` so the server snapshot is not overwritten.
+   * Returns false if the schema is invalid — the panel must not treat that as
+   * a successful force. Never throws.
+   */
+  applyQaMutatedSettings(settings: Record<string, any>): boolean;
+  /**
+   * True while the QA assistant is open (qaMode on ServiceContainer).
+   */
+  isQaMode(): boolean;
+  /**
+   * Turn QA mode on or off. QaPanelUtil calls this when the panel opens or closes.
+   *
+   * On:
+   * 1. Stop settings polling.
+   * 2. If a force is saved (memory or localStorage), re-apply it on originalSettings.
+   * 3. Send the flag catalog to the panel.
+   *
+   * Off:
+   * 1. Clear QA event buffers.
+   * 2. Deactivate the force, but keep a one-shot "skip stored decision" so a
+   *    QA-era cached variation cannot win if close happens without reload.
+   * 3. Put originalSettings back on live settings.
+   *
+   * Never throws.
+   */
+  setQaMode(enabled: boolean): void;
+  /**
    * Flushes the events manually from the batch events queue
    */
   flushEvents(): Promise<Record<string, any>>;

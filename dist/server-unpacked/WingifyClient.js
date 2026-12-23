@@ -59,6 +59,10 @@ var DataTypeUtil_1 = require("./utils/DataTypeUtil");
 var LogMessageUtil_1 = require("./utils/LogMessageUtil");
 var PromiseUtil_1 = require("./utils/PromiseUtil");
 var SettingsUtil_1 = require("./utils/SettingsUtil");
+var QaAccountFlagsUtil_1 = require("./utils/QaAccountFlagsUtil");
+var QaAssistantChannel_1 = require("./utils/QaAssistantChannel");
+var QaPanelUtil_1 = require("./utils/QaPanelUtil");
+var QaSettingsOverrideUtil_1 = require("./utils/QaSettingsOverrideUtil");
 var VariationModel_1 = require("./models/campaign/VariationModel");
 var ApiEnum_1 = require("./enums/ApiEnum");
 var AliasingUtil_1 = require("./utils/AliasingUtil");
@@ -115,6 +119,15 @@ var WingifyClient = /** @class */ (function () {
             this.handleSettingsControlFlags(normalizedSettings, PanicModeForcedRefreshControlService_1.SettingsControlApplyMode.APPLY);
             this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.CLIENT_INITIALIZED));
             this.wingifyClientInstance = this;
+            // Builder may already have set qaMode from the URL (to skip polling).
+            // Call setQaMode(true) here so a force saved in localStorage is applied
+            // onto live settings. installQaPanelShortcut then opens the panel;
+            // if host-ui fails to load, openQaPanel turns qaMode back off.
+            if ((0, QaPanelUtil_1.isQaAssistantQueryEnabled)()) {
+                this.setQaMode(true);
+            }
+            // Keyboard shortcut + URL open/close. No-op on Node.
+            (0, QaPanelUtil_1.installQaPanelShortcut)(this);
             var usageStatsUtil = new UsageStatsUtil_1.UsageStatsUtil(this.options);
             this.sendSdkInitAndUsageStatsEvents(usageStatsUtil);
             // initialize the sdk meta util
@@ -306,6 +319,11 @@ var WingifyClient = /** @class */ (function () {
                             }
                         }
                         contextModel = new ContextModel_1.ContextModel().modelFromDictionary(contextCopy, this.options);
+                        // QA panel needs the user who just called getFlag. No-op when qaMode is off.
+                        (0, QaAssistantChannel_1.notifyQaUserContext)(this.serviceContainer, contextModel, {
+                            api: ApiEnum_1.ApiEnum.GET_FLAG,
+                            featureKey: featureKey,
+                        });
                         GetFlag_1.FlagApi.get(featureKey, contextModel, this.serviceContainer)
                             .then(function (data) {
                             deferredObject.resolve(data);
@@ -764,7 +782,7 @@ var WingifyClient = /** @class */ (function () {
      */
     WingifyClient.prototype.updateSettings = function (settings_1) {
         return __awaiter(this, arguments, void 0, function (settings, isViaWebhook, isRefreshFromPanicClear, controlApplyMode) {
-            var apiName, settingsToUpdate, _a, normalizedSettings, panicService, resolvedControlApplyMode, err_6;
+            var apiName, settingsToUpdate, _a, normalizedSettings, panicService, serverSettings, qaOverride, settingsToApply, resolvedControlApplyMode, err_6;
             var _b;
             if (isViaWebhook === void 0) { isViaWebhook = true; }
             if (isRefreshFromPanicClear === void 0) { isRefreshFromPanicClear = false; }
@@ -798,8 +816,14 @@ var WingifyClient = /** @class */ (function () {
                             }));
                             return [2 /*return*/]; // Skip applying stale settings
                         }
+                        serverSettings = (0, FunctionUtil_1.cloneObject)(normalizedSettings);
+                        qaOverride = this.serviceContainer.isQaMode() ? (0, QaSettingsOverrideUtil_1.getLastQaOverride)() : undefined;
+                        settingsToApply = qaOverride != null ? (0, QaSettingsOverrideUtil_1.applyQaSettingsOverride)(serverSettings, qaOverride) || serverSettings : serverSettings;
                         // set the settings on the client instance
-                        (0, SettingsUtil_1.setSettingsAndAddCampaignsToRules)(normalizedSettings, this.wingifyClientInstance, this.serviceContainer.getLogManager());
+                        (0, SettingsUtil_1.setSettingsAndAddCampaignsToRules)(settingsToApply, this.wingifyClientInstance, this.serviceContainer.getLogManager(), qaOverride != null);
+                        if (qaOverride != null) {
+                            this.wingifyClientInstance.originalSettings = serverSettings;
+                        }
                         this.serviceContainer.setSettings(this.wingifyClientInstance.settings);
                         this.serviceContainer.setOriginalSettingsDocument(this.wingifyClientInstance.originalSettings);
                         this.serviceContainer.injectServiceContainer(this.serviceContainer);
@@ -812,6 +836,8 @@ var WingifyClient = /** @class */ (function () {
                                 .getLogManager()
                                 .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_UPDATED, { apiName: apiName, isViaWebhook: isViaWebhook }));
                         }
+                        // Refresh the QA panel catalog after settings change. No-op if QA is closed.
+                        (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.wingifyClientInstance.settings, this.wingifyClientInstance.originalSettings);
                         return [3 /*break*/, 6];
                     case 5:
                         err_6 = _c.sent();
@@ -825,6 +851,95 @@ var WingifyClient = /** @class */ (function () {
                 }
             });
         });
+    };
+    /**
+     * Apply a QA-mutated settings object to live settings only.
+     *
+     * `preserveOriginalSettings=true` so the server snapshot is not overwritten.
+     * Returns false if the schema is invalid — the panel must not treat that as
+     * a successful force. Never throws.
+     */
+    WingifyClient.prototype.applyQaMutatedSettings = function (settings) {
+        try {
+            var normalizedSettings = this.serviceContainer.getSettingsService().normalizeSettings(settings);
+            if (!new SettingsSchemaValidation_1.SettingsSchema().isSettingsValid(normalizedSettings)) {
+                this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: ApiEnum_1.ApiEnum.UPDATE_SETTINGS });
+                return false;
+            }
+            var client = this.wingifyClientInstance || this;
+            (0, SettingsUtil_1.setSettingsAndAddCampaignsToRules)(normalizedSettings, client, this.serviceContainer.getLogManager(), true);
+            this.serviceContainer.setSettings(client.settings);
+            this.serviceContainer.setOriginalSettingsDocument(client.originalSettings);
+            this.serviceContainer.injectServiceContainer(this.serviceContainer);
+            (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), client.settings, client.originalSettings);
+            return true;
+        }
+        catch (_a) {
+            // QA changes must not crash the SDK.
+            return false;
+        }
+    };
+    /**
+     * True while the QA assistant is open (qaMode on ServiceContainer).
+     */
+    WingifyClient.prototype.isQaMode = function () {
+        return this.serviceContainer.isQaMode();
+    };
+    /**
+     * Turn QA mode on or off. QaPanelUtil calls this when the panel opens or closes.
+     *
+     * On:
+     * 1. Stop settings polling.
+     * 2. If a force is saved (memory or localStorage), re-apply it on originalSettings.
+     * 3. Send the flag catalog to the panel.
+     *
+     * Off:
+     * 1. Clear QA event buffers.
+     * 2. Deactivate the force, but keep a one-shot "skip stored decision" so a
+     *    QA-era cached variation cannot win if close happens without reload.
+     * 3. Put originalSettings back on live settings.
+     *
+     * Never throws.
+     */
+    WingifyClient.prototype.setQaMode = function (enabled) {
+        try {
+            if (!enabled && !this.serviceContainer.isQaMode()) {
+                return;
+            }
+            this.serviceContainer.setQaMode(enabled);
+            if (enabled) {
+                this.serviceContainer.stopPolling();
+                // Reload after a force: localStorage still has the payload. Apply it again.
+                var storedOverride = (0, QaSettingsOverrideUtil_1.getLastQaOverride)();
+                if (storedOverride) {
+                    var mutated = (0, QaSettingsOverrideUtil_1.applyQaSettingsOverride)(this.originalSettings, storedOverride);
+                    if (mutated) {
+                        if (this.applyQaMutatedSettings(mutated) === false) {
+                            (0, QaSettingsOverrideUtil_1.discardFailedQaOverride)();
+                            (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+                            return;
+                        }
+                        (0, QaSettingsOverrideUtil_1.notifyQaHostSettingsUpdated)(storedOverride);
+                        return;
+                    }
+                }
+                (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+                return;
+            }
+            // Close: drop panel buffers and restore server settings.
+            (0, QaAssistantChannel_1.clearQaEventBuffer)();
+            (0, QaSettingsOverrideUtil_1.deactivateQaSettingsOverride)();
+            if (this.originalSettings) {
+                this.applyQaMutatedSettings((0, FunctionUtil_1.cloneObject)(this.originalSettings));
+            }
+            else {
+                (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+            }
+            (0, QaSettingsOverrideUtil_1.notifyQaHostSettingsUpdated)();
+        }
+        catch (_a) {
+            // Turning QA mode on or off must not break the page.
+        }
     };
     /**
      * Flushes the events manually from the batch events queue

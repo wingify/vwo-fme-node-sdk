@@ -65,6 +65,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.GetFlagsApi = void 0;
 exports.resolveFlagKeys = resolveFlagKeys;
 var GetFlag_1 = require("./GetFlag");
+var ApiEnum_1 = require("../enums/ApiEnum");
 var VariationModel_1 = require("../models/campaign/VariationModel");
 var ContextModel_1 = require("../models/user/ContextModel");
 var GetFlagsBatchContext_1 = require("../services/GetFlagsBatchContext");
@@ -72,6 +73,7 @@ var EventDispatchPolicyUtil_1 = require("../utils/EventDispatchPolicyUtil");
 var megGroupPartitionUtil_1 = require("../utils/megGroupPartitionUtil");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var FunctionUtil_1 = require("../utils/FunctionUtil");
+var QaAssistantChannel_1 = require("../utils/QaAssistantChannel");
 /**
  * Browser-only promise queue to serialize getFlags calls.
  * Prevents tracking mode contamination when multiple calls execute concurrently without await.
@@ -156,15 +158,20 @@ function evaluateBatch(evaluationBatch, baseContextCopy, serviceContainer, optio
                                 if (!(_i < _a.length)) return [3 /*break*/, 6];
                                 featureKey = _a[_i];
                                 contextModel = new ContextModel_1.ContextModel().modelFromDictionary(__assign({}, baseContextCopy), options);
+                                // One user_context per flag so the QA panel can line up each getFlags evaluation.
+                                (0, QaAssistantChannel_1.notifyQaUserContext)(serviceContainer, contextModel, {
+                                    api: ApiEnum_1.ApiEnum.GET_FLAGS,
+                                    featureKey: featureKey,
+                                });
                                 _e.label = 2;
                             case 2:
                                 _e.trys.push([2, 4, , 5]);
-                                // Same evaluation path as single getFlag. Unknown/failed keys become disabled Flags.
+                                // Same path as getFlag; unknown/failed keys become disabled Flags.
                                 _b = evaluatedFlagsInBatch;
                                 _c = featureKey;
                                 return [4 /*yield*/, GetFlag_1.FlagApi.get(featureKey, contextModel, serviceContainer)];
                             case 3:
-                                // Same evaluation path as single getFlag. Unknown/failed keys become disabled Flags.
+                                // Same path as getFlag; unknown/failed keys become disabled Flags.
                                 _b[_c] = _e.sent();
                                 return [3 /*break*/, 5];
                             case 4:

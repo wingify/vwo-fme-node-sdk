@@ -66,6 +66,7 @@ var EdgeConfigModel_1 = require("./models/edge/EdgeConfigModel");
 var ServiceContainer_1 = require("./services/ServiceContainer");
 var NetworkTransportModeEnum_1 = require("./enums/NetworkTransportModeEnum");
 var PanicModeForcedRefreshControlService_1 = require("./services/PanicModeForcedRefreshControlService");
+var QaPanelUtil_1 = require("./utils/QaPanelUtil");
 var WingifyBuilder = /** @class */ (function () {
     function WingifyBuilder(options) {
         this.originalSettings = {};
@@ -76,6 +77,12 @@ var WingifyBuilder = /** @class */ (function () {
         this.settingsFetchTime = undefined;
         this.options = options;
         this.defaultServiceContainer = new ServiceContainer_1.ServiceContainer(this.options);
+        // URL already says QA is on (shortcut open + reload, or a bookmarked link).
+        // Turn qaMode on here, before initPolling, so the poll timer never starts
+        // and cannot overwrite a live QA force with fresh server settings.
+        if ((0, QaPanelUtil_1.isQaAssistantQueryEnabled)()) {
+            this.defaultServiceContainer.setQaMode(true);
+        }
     }
     /**
      * Sets the network manager with the provided client and development mode options.
@@ -352,20 +359,33 @@ var WingifyBuilder = /** @class */ (function () {
       return this;
     } */
     /**
-     * Initializes the polling with the provided poll interval.
+     * Registers the function that stops settings polling, then starts the settings poll timer.
+     *
+     * When QA mode is turned on, setQaMode(true) stops polling.
+     * If QA mode is already on, this method records the interval but does not start the timer.
      * @returns {this} The instance of this builder.
      */
     WingifyBuilder.prototype.initPolling = function () {
+        var _this = this;
+        this.defaultServiceContainer.setPollingStopCallback(function () { return _this.stopPolling(); });
         var pollInterval = this.options.pollInterval;
         if (pollInterval != null && (0, DataTypeUtil_1.isNumber)(pollInterval) && pollInterval >= 1000) {
+            // Keep the interval passed during init, even when QA mode skips starting the timer.
             this.isValidPollIntervalPassedFromInit = true;
-            this.checkAndPoll();
         }
         else if (pollInterval != null) {
             this.logManager.errorLog('INVALID_POLLING_CONFIGURATION', {
                 key: 'pollInterval',
                 correctType: 'number >= 1000',
             }, { an: ApiEnum_1.ApiEnum.INIT });
+        }
+        // qaMode on: do not poll. A poll would fetch server settings and can wipe a QA force.
+        if (this.defaultServiceContainer.isQaMode()) {
+            this.stopPolling();
+            return this;
+        }
+        if (this.isValidPollIntervalPassedFromInit) {
+            this.checkAndPoll();
         }
         return this;
     };
@@ -381,11 +401,16 @@ var WingifyBuilder = /** @class */ (function () {
         return this.wingifyInstance;
     };
     /**
-     * Checks and polls for settings updates at the provided interval.
+     * Starts the poll loop. If qaMode is on, stop any timer and return —
+     * polling must stay off for the whole QA session.
      */
     WingifyBuilder.prototype.checkAndPoll = function () {
         var _this = this;
         var _a;
+        if (this.defaultServiceContainer.isQaMode()) {
+            this.stopPolling();
+            return;
+        }
         this.defaultServiceContainer.setPollingStopCallback(function () { return _this.stopPolling(); });
         var poll = function () { return __awaiter(_this, void 0, void 0, function () {
             var latestSettings, panicService, clonedSettings, ex_1, interval_1;
@@ -447,8 +472,16 @@ var WingifyBuilder = /** @class */ (function () {
             this.pollTimerId = null;
         }
     };
+    /**
+     * After settings load, pick pollInterval from settings if init did not set one,
+     * then maybe start polling. If qaMode is on, only stop polling.
+     */
     WingifyBuilder.prototype.updatePollIntervalAndCheckAndPoll = function (settings, shouldCheckAndPoll) {
         var _a;
+        if (this.defaultServiceContainer.isQaMode()) {
+            this.stopPolling();
+            return;
+        }
         if (!this.isValidPollIntervalPassedFromInit) {
             var pollInterval = (_a = settings === null || settings === void 0 ? void 0 : settings.pollInterval) !== null && _a !== void 0 ? _a : constants_1.Constants.POLLING_INTERVAL;
             this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_POLL_INTERVAL_FROM_SETTINGS, {

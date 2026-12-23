@@ -1,5 +1,5 @@
 /*!
- * vwo-fme-javascript-sdk - v1.95.0
+ * vwo-fme-javascript-sdk - v1.100.0
  * URL - https://github.com/wingify/vwo-fme-javascript-sdk
  *
  * Copyright 2024-2026 Wingify Software Pvt. Ltd.
@@ -46,7 +46,7 @@ return /******/ (() => { // webpackBootstrap
 /***/ ((module) => {
 
 module.exports = {
-  version: "1.95.0"
+  version: "1.100.0"
 };
 
 /***/ }),
@@ -367,6 +367,7 @@ var EdgeConfigModel_1 = __webpack_require__(/*! ./models/edge/EdgeConfigModel */
 var ServiceContainer_1 = __webpack_require__(/*! ./services/ServiceContainer */ "./lib/services/ServiceContainer.ts");
 var NetworkTransportModeEnum_1 = __webpack_require__(/*! ./enums/NetworkTransportModeEnum */ "./lib/enums/NetworkTransportModeEnum.ts");
 var PanicModeForcedRefreshControlService_1 = __webpack_require__(/*! ./services/PanicModeForcedRefreshControlService */ "./lib/services/PanicModeForcedRefreshControlService.ts");
+var QaPanelUtil_1 = __webpack_require__(/*! ./utils/QaPanelUtil */ "./lib/utils/QaPanelUtil.ts");
 var WingifyBuilder = /** @class */ (function () {
     function WingifyBuilder(options) {
         this.originalSettings = {};
@@ -377,6 +378,12 @@ var WingifyBuilder = /** @class */ (function () {
         this.settingsFetchTime = undefined;
         this.options = options;
         this.defaultServiceContainer = new ServiceContainer_1.ServiceContainer(this.options);
+        // URL already says QA is on (shortcut open + reload, or a bookmarked link).
+        // Turn qaMode on here, before initPolling, so the poll timer never starts
+        // and cannot overwrite a live QA force with fresh server settings.
+        if ((0, QaPanelUtil_1.isQaAssistantQueryEnabled)()) {
+            this.defaultServiceContainer.setQaMode(true);
+        }
     }
     /**
      * Sets the network manager with the provided client and development mode options.
@@ -653,20 +660,33 @@ var WingifyBuilder = /** @class */ (function () {
       return this;
     } */
     /**
-     * Initializes the polling with the provided poll interval.
+     * Registers the function that stops settings polling, then starts the settings poll timer.
+     *
+     * When QA mode is turned on, setQaMode(true) stops polling.
+     * If QA mode is already on, this method records the interval but does not start the timer.
      * @returns {this} The instance of this builder.
      */
     WingifyBuilder.prototype.initPolling = function () {
+        var _this = this;
+        this.defaultServiceContainer.setPollingStopCallback(function () { return _this.stopPolling(); });
         var pollInterval = this.options.pollInterval;
         if (pollInterval != null && (0, DataTypeUtil_1.isNumber)(pollInterval) && pollInterval >= 1000) {
+            // Keep the interval passed during init, even when QA mode skips starting the timer.
             this.isValidPollIntervalPassedFromInit = true;
-            this.checkAndPoll();
         }
         else if (pollInterval != null) {
             this.logManager.errorLog('INVALID_POLLING_CONFIGURATION', {
                 key: 'pollInterval',
                 correctType: 'number >= 1000',
             }, { an: ApiEnum_1.ApiEnum.INIT });
+        }
+        // qaMode on: do not poll. A poll would fetch server settings and can wipe a QA force.
+        if (this.defaultServiceContainer.isQaMode()) {
+            this.stopPolling();
+            return this;
+        }
+        if (this.isValidPollIntervalPassedFromInit) {
+            this.checkAndPoll();
         }
         return this;
     };
@@ -682,11 +702,16 @@ var WingifyBuilder = /** @class */ (function () {
         return this.wingifyInstance;
     };
     /**
-     * Checks and polls for settings updates at the provided interval.
+     * Starts the poll loop. If qaMode is on, stop any timer and return —
+     * polling must stay off for the whole QA session.
      */
     WingifyBuilder.prototype.checkAndPoll = function () {
         var _this = this;
         var _a;
+        if (this.defaultServiceContainer.isQaMode()) {
+            this.stopPolling();
+            return;
+        }
         this.defaultServiceContainer.setPollingStopCallback(function () { return _this.stopPolling(); });
         var poll = function () { return __awaiter(_this, void 0, void 0, function () {
             var latestSettings, panicService, clonedSettings, ex_1, interval_1;
@@ -748,8 +773,16 @@ var WingifyBuilder = /** @class */ (function () {
             this.pollTimerId = null;
         }
     };
+    /**
+     * After settings load, pick pollInterval from settings if init did not set one,
+     * then maybe start polling. If qaMode is on, only stop polling.
+     */
     WingifyBuilder.prototype.updatePollIntervalAndCheckAndPoll = function (settings, shouldCheckAndPoll) {
         var _a;
+        if (this.defaultServiceContainer.isQaMode()) {
+            this.stopPolling();
+            return;
+        }
         if (!this.isValidPollIntervalPassedFromInit) {
             var pollInterval = (_a = settings === null || settings === void 0 ? void 0 : settings.pollInterval) !== null && _a !== void 0 ? _a : constants_1.Constants.POLLING_INTERVAL;
             this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_POLL_INTERVAL_FROM_SETTINGS, {
@@ -837,6 +870,10 @@ var DataTypeUtil_1 = __webpack_require__(/*! ./utils/DataTypeUtil */ "./lib/util
 var LogMessageUtil_1 = __webpack_require__(/*! ./utils/LogMessageUtil */ "./lib/utils/LogMessageUtil.ts");
 var PromiseUtil_1 = __webpack_require__(/*! ./utils/PromiseUtil */ "./lib/utils/PromiseUtil.ts");
 var SettingsUtil_1 = __webpack_require__(/*! ./utils/SettingsUtil */ "./lib/utils/SettingsUtil.ts");
+var QaAccountFlagsUtil_1 = __webpack_require__(/*! ./utils/QaAccountFlagsUtil */ "./lib/utils/QaAccountFlagsUtil.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ./utils/QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
+var QaPanelUtil_1 = __webpack_require__(/*! ./utils/QaPanelUtil */ "./lib/utils/QaPanelUtil.ts");
+var QaSettingsOverrideUtil_1 = __webpack_require__(/*! ./utils/QaSettingsOverrideUtil */ "./lib/utils/QaSettingsOverrideUtil.ts");
 var VariationModel_1 = __webpack_require__(/*! ./models/campaign/VariationModel */ "./lib/models/campaign/VariationModel.ts");
 var ApiEnum_1 = __webpack_require__(/*! ./enums/ApiEnum */ "./lib/enums/ApiEnum.ts");
 var AliasingUtil_1 = __webpack_require__(/*! ./utils/AliasingUtil */ "./lib/utils/AliasingUtil.ts");
@@ -893,6 +930,15 @@ var WingifyClient = /** @class */ (function () {
             this.handleSettingsControlFlags(normalizedSettings, PanicModeForcedRefreshControlService_1.SettingsControlApplyMode.APPLY);
             this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.CLIENT_INITIALIZED));
             this.wingifyClientInstance = this;
+            // Builder may already have set qaMode from the URL (to skip polling).
+            // Call setQaMode(true) here so a force saved in localStorage is applied
+            // onto live settings. installQaPanelShortcut then opens the panel;
+            // if host-ui fails to load, openQaPanel turns qaMode back off.
+            if ((0, QaPanelUtil_1.isQaAssistantQueryEnabled)()) {
+                this.setQaMode(true);
+            }
+            // Keyboard shortcut + URL open/close. No-op on Node.
+            (0, QaPanelUtil_1.installQaPanelShortcut)(this);
             var usageStatsUtil = new UsageStatsUtil_1.UsageStatsUtil(this.options);
             this.sendSdkInitAndUsageStatsEvents(usageStatsUtil);
             // initialize the sdk meta util
@@ -1084,6 +1130,11 @@ var WingifyClient = /** @class */ (function () {
                             }
                         }
                         contextModel = new ContextModel_1.ContextModel().modelFromDictionary(contextCopy, this.options);
+                        // QA panel needs the user who just called getFlag. No-op when qaMode is off.
+                        (0, QaAssistantChannel_1.notifyQaUserContext)(this.serviceContainer, contextModel, {
+                            api: ApiEnum_1.ApiEnum.GET_FLAG,
+                            featureKey: featureKey,
+                        });
                         GetFlag_1.FlagApi.get(featureKey, contextModel, this.serviceContainer)
                             .then(function (data) {
                             deferredObject.resolve(data);
@@ -1542,7 +1593,7 @@ var WingifyClient = /** @class */ (function () {
      */
     WingifyClient.prototype.updateSettings = function (settings_1) {
         return __awaiter(this, arguments, void 0, function (settings, isViaWebhook, isRefreshFromPanicClear, controlApplyMode) {
-            var apiName, settingsToUpdate, _a, normalizedSettings, panicService, resolvedControlApplyMode, err_6;
+            var apiName, settingsToUpdate, _a, normalizedSettings, panicService, serverSettings, qaOverride, settingsToApply, resolvedControlApplyMode, err_6;
             var _b;
             if (isViaWebhook === void 0) { isViaWebhook = true; }
             if (isRefreshFromPanicClear === void 0) { isRefreshFromPanicClear = false; }
@@ -1576,8 +1627,14 @@ var WingifyClient = /** @class */ (function () {
                             }));
                             return [2 /*return*/]; // Skip applying stale settings
                         }
+                        serverSettings = (0, FunctionUtil_1.cloneObject)(normalizedSettings);
+                        qaOverride = this.serviceContainer.isQaMode() ? (0, QaSettingsOverrideUtil_1.getLastQaOverride)() : undefined;
+                        settingsToApply = qaOverride != null ? (0, QaSettingsOverrideUtil_1.applyQaSettingsOverride)(serverSettings, qaOverride) || serverSettings : serverSettings;
                         // set the settings on the client instance
-                        (0, SettingsUtil_1.setSettingsAndAddCampaignsToRules)(normalizedSettings, this.wingifyClientInstance, this.serviceContainer.getLogManager());
+                        (0, SettingsUtil_1.setSettingsAndAddCampaignsToRules)(settingsToApply, this.wingifyClientInstance, this.serviceContainer.getLogManager(), qaOverride != null);
+                        if (qaOverride != null) {
+                            this.wingifyClientInstance.originalSettings = serverSettings;
+                        }
                         this.serviceContainer.setSettings(this.wingifyClientInstance.settings);
                         this.serviceContainer.setOriginalSettingsDocument(this.wingifyClientInstance.originalSettings);
                         this.serviceContainer.injectServiceContainer(this.serviceContainer);
@@ -1590,6 +1647,8 @@ var WingifyClient = /** @class */ (function () {
                                 .getLogManager()
                                 .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_UPDATED, { apiName: apiName, isViaWebhook: isViaWebhook }));
                         }
+                        // Refresh the QA panel catalog after settings change. No-op if QA is closed.
+                        (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.wingifyClientInstance.settings, this.wingifyClientInstance.originalSettings);
                         return [3 /*break*/, 6];
                     case 5:
                         err_6 = _c.sent();
@@ -1603,6 +1662,95 @@ var WingifyClient = /** @class */ (function () {
                 }
             });
         });
+    };
+    /**
+     * Apply a QA-mutated settings object to live settings only.
+     *
+     * `preserveOriginalSettings=true` so the server snapshot is not overwritten.
+     * Returns false if the schema is invalid — the panel must not treat that as
+     * a successful force. Never throws.
+     */
+    WingifyClient.prototype.applyQaMutatedSettings = function (settings) {
+        try {
+            var normalizedSettings = this.serviceContainer.getSettingsService().normalizeSettings(settings);
+            if (!new SettingsSchemaValidation_1.SettingsSchema().isSettingsValid(normalizedSettings)) {
+                this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: ApiEnum_1.ApiEnum.UPDATE_SETTINGS });
+                return false;
+            }
+            var client = this.wingifyClientInstance || this;
+            (0, SettingsUtil_1.setSettingsAndAddCampaignsToRules)(normalizedSettings, client, this.serviceContainer.getLogManager(), true);
+            this.serviceContainer.setSettings(client.settings);
+            this.serviceContainer.setOriginalSettingsDocument(client.originalSettings);
+            this.serviceContainer.injectServiceContainer(this.serviceContainer);
+            (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), client.settings, client.originalSettings);
+            return true;
+        }
+        catch (_a) {
+            // QA changes must not crash the SDK.
+            return false;
+        }
+    };
+    /**
+     * True while the QA assistant is open (qaMode on ServiceContainer).
+     */
+    WingifyClient.prototype.isQaMode = function () {
+        return this.serviceContainer.isQaMode();
+    };
+    /**
+     * Turn QA mode on or off. QaPanelUtil calls this when the panel opens or closes.
+     *
+     * On:
+     * 1. Stop settings polling.
+     * 2. If a force is saved (memory or localStorage), re-apply it on originalSettings.
+     * 3. Send the flag catalog to the panel.
+     *
+     * Off:
+     * 1. Clear QA event buffers.
+     * 2. Deactivate the force, but keep a one-shot "skip stored decision" so a
+     *    QA-era cached variation cannot win if close happens without reload.
+     * 3. Put originalSettings back on live settings.
+     *
+     * Never throws.
+     */
+    WingifyClient.prototype.setQaMode = function (enabled) {
+        try {
+            if (!enabled && !this.serviceContainer.isQaMode()) {
+                return;
+            }
+            this.serviceContainer.setQaMode(enabled);
+            if (enabled) {
+                this.serviceContainer.stopPolling();
+                // Reload after a force: localStorage still has the payload. Apply it again.
+                var storedOverride = (0, QaSettingsOverrideUtil_1.getLastQaOverride)();
+                if (storedOverride) {
+                    var mutated = (0, QaSettingsOverrideUtil_1.applyQaSettingsOverride)(this.originalSettings, storedOverride);
+                    if (mutated) {
+                        if (this.applyQaMutatedSettings(mutated) === false) {
+                            (0, QaSettingsOverrideUtil_1.discardFailedQaOverride)();
+                            (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+                            return;
+                        }
+                        (0, QaSettingsOverrideUtil_1.notifyQaHostSettingsUpdated)(storedOverride);
+                        return;
+                    }
+                }
+                (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+                return;
+            }
+            // Close: drop panel buffers and restore server settings.
+            (0, QaAssistantChannel_1.clearQaEventBuffer)();
+            (0, QaSettingsOverrideUtil_1.deactivateQaSettingsOverride)();
+            if (this.originalSettings) {
+                this.applyQaMutatedSettings((0, FunctionUtil_1.cloneObject)(this.originalSettings));
+            }
+            else {
+                (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.settings, this.originalSettings);
+            }
+            (0, QaSettingsOverrideUtil_1.notifyQaHostSettingsUpdated)();
+        }
+        catch (_a) {
+            // Turning QA mode on or off must not break the page.
+        }
     };
     /**
      * Flushes the events manually from the batch events queue
@@ -2055,6 +2203,8 @@ var DataTypeUtil_1 = __webpack_require__(/*! ../utils/DataTypeUtil */ "./lib/uti
 var DecisionUtil_1 = __webpack_require__(/*! ../utils/DecisionUtil */ "./lib/utils/DecisionUtil.ts");
 var FunctionUtil_1 = __webpack_require__(/*! ../utils/FunctionUtil */ "./lib/utils/FunctionUtil.ts");
 var LogMessageUtil_1 = __webpack_require__(/*! ../utils/LogMessageUtil */ "./lib/utils/LogMessageUtil.ts");
+var FlagEvaluationReasonCodeEnum_1 = __webpack_require__(/*! ../enums/FlagEvaluationReasonCodeEnum */ "./lib/enums/FlagEvaluationReasonCodeEnum.ts");
+var FlagEvaluationReasonModel_1 = __webpack_require__(/*! ../models/FlagEvaluationReasonModel */ "./lib/models/FlagEvaluationReasonModel.ts");
 var PromiseUtil_1 = __webpack_require__(/*! ../utils/PromiseUtil */ "./lib/utils/PromiseUtil.ts");
 var RuleEvaluationUtil_1 = __webpack_require__(/*! ../utils/RuleEvaluationUtil */ "./lib/utils/RuleEvaluationUtil.ts");
 var RetiredFlagUtil_1 = __webpack_require__(/*! ../utils/RetiredFlagUtil */ "./lib/utils/RetiredFlagUtil.ts");
@@ -2064,6 +2214,9 @@ var constants_1 = __webpack_require__(/*! ../constants */ "./lib/constants/index
 var EventDispatchPolicyUtil_1 = __webpack_require__(/*! ../utils/EventDispatchPolicyUtil */ "./lib/utils/EventDispatchPolicyUtil.ts");
 var GetFlagsBatchContext_1 = __webpack_require__(/*! ../services/GetFlagsBatchContext */ "./lib/services/GetFlagsBatchContext.ts");
 var HoldoutUtil_1 = __webpack_require__(/*! ../utils/HoldoutUtil */ "./lib/utils/HoldoutUtil.ts");
+var FlagEvaluationReasonUtil_1 = __webpack_require__(/*! ../utils/FlagEvaluationReasonUtil */ "./lib/utils/FlagEvaluationReasonUtil.ts");
+// QA helpers: skip stored decisions while qaMode is on, or after a force/reset.
+var QaSettingsOverrideUtil_1 = __webpack_require__(/*! ../utils/QaSettingsOverrideUtil */ "./lib/utils/QaSettingsOverrideUtil.ts");
 var ImpressionUtil_1 = __webpack_require__(/*! ../utils/ImpressionUtil */ "./lib/utils/ImpressionUtil.ts");
 var DeferredImpressionCollector_1 = __webpack_require__(/*! ../utils/DeferredImpressionCollector */ "./lib/utils/DeferredImpressionCollector.ts");
 var ImpressionExposureUtil_1 = __webpack_require__(/*! ../utils/ImpressionExposureUtil */ "./lib/utils/ImpressionExposureUtil.ts");
@@ -2232,11 +2385,30 @@ var FlagApi = /** @class */ (function () {
      */
     FlagApi.get = function (featureKey, context, serviceContainer) {
         return __awaiter(this, void 0, void 0, function () {
+            var _this = this;
             return __generator(this, function (_a) {
                 // Keep this feature's deferred payloads separate from any parallel evaluation.
-                return [2 /*return*/, (0, DeferredImpressionCollector_1.runWithDeferredImpressionScope)(featureKey, function () {
-                        return FlagApi.evaluateFlag(featureKey, context, serviceContainer);
-                    })];
+                return [2 /*return*/, (0, DeferredImpressionCollector_1.runWithDeferredImpressionScope)(featureKey, function () { return __awaiter(_this, void 0, void 0, function () {
+                        var skipStoredDecision;
+                        return __generator(this, function (_a) {
+                            switch (_a.label) {
+                                case 0:
+                                    skipStoredDecision = serviceContainer.isQaMode() || (0, QaSettingsOverrideUtil_1.shouldSkipQaStoredDecision)(featureKey);
+                                    _a.label = 1;
+                                case 1:
+                                    _a.trys.push([1, , 3, 4]);
+                                    return [4 /*yield*/, FlagApi.evaluateFlag(featureKey, context, serviceContainer, skipStoredDecision)];
+                                case 2: return [2 /*return*/, _a.sent()];
+                                case 3:
+                                    // One-shot flag from QA reset/close is consumed here; qaMode keeps skipping storage every call.
+                                    if ((0, QaSettingsOverrideUtil_1.shouldSkipQaStoredDecision)(featureKey)) {
+                                        (0, QaSettingsOverrideUtil_1.consumeQaStoredDecisionSkip)(featureKey);
+                                    }
+                                    return [7 /*endfinally*/];
+                                case 4: return [2 /*return*/];
+                            }
+                        });
+                    }); })];
             });
         });
     };
@@ -2247,14 +2419,16 @@ var FlagApi = /** @class */ (function () {
      * @param featureKey - Feature key to evaluate.
      * @param context - User context for the evaluation.
      * @param serviceContainer - Shared SDK service container.
+     * @param skipStoredDecision - When true, ignore stored decisions for this evaluation.
      * @returns {Promise<Flag>} The evaluated flag, finalized for exposeResult().
      */
-    FlagApi.evaluateFlag = function (featureKey, context, serviceContainer) {
+    FlagApi.evaluateFlag = function (featureKey, context, serviceContainer, skipStoredDecision) {
         return __awaiter(this, void 0, void 0, function () {
-            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _a, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _b, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _c, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, qualifiedHoldoutNames, _d, holdoutPayloads_2, payload, _e, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _f, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, passedRolloutCampaign, variation, payload, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, _g, experimentRules_1, rule, _h, preSegmentationResult, whitelistedObject, updatedDecision, payload, campaign, variation, payload, payload, variationToReturn, variationModel;
-            var _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y;
-            return __generator(this, function (_z) {
-                switch (_z.label) {
+            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, lastSectionFailure, winningOutcome, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, _a, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _b, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _c, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _d, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations, qualifiedHoldoutNames, holdoutResult, _e, holdoutEvaluations_1, evaluation, holdout, result, _f, _g, _h, holdoutPayloads_2, payload, _j, holdoutEvaluations_2, evaluation, holdout, _k, _l, _m, _o, _p, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _q, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, rolloutSegmentPass, rolloutSegments, rolloutFailReasons, rolloutRuleFailed, passedRolloutCampaign, variation, rolloutSegments, payload, _r, _s, _t, _u, rolloutTrafficFailed, _v, _w, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, sectionCodeForRule, winningStageForRule, _x, experimentRules_1, rule, sectionCode, _y, preSegmentationResult, whitelistedObject, updatedDecision, payload, experimentSegmentPass, experimentSegments, experimentFailReasons, experimentRuleFailed, campaign, variation, experimentSegments, matchedSectionCode, _z, _0, _1, _2, payload, experimentTrafficFailed, _3, _4, payload, variationToReturn, variationModel;
+            var _5, _6, _7, _8, _9, _10;
+            var _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25;
+            return __generator(this, function (_26) {
+                switch (_26.label) {
                     case 0:
                         isEnabled = false;
                         rolloutVariationToReturn = null;
@@ -2265,14 +2439,14 @@ var FlagApi = /** @class */ (function () {
                         evaluatedFeatureMap = new Map();
                         notInHoldoutIds = [];
                         batchPayload = [];
-                        isSettingsDevModeEnabled = ((_k = (_j = serviceContainer.getSettings()) === null || _j === void 0 ? void 0 : _j.getDevMode) === null || _k === void 0 ? void 0 : _k.call(_j)) === true;
-                        isUserDevModeEnabled = ((_l = context === null || context === void 0 ? void 0 : context.getIsDevMode) === null || _l === void 0 ? void 0 : _l.call(context)) === true;
+                        isSettingsDevModeEnabled = ((_12 = (_11 = serviceContainer.getSettings()) === null || _11 === void 0 ? void 0 : _11.getDevMode) === null || _12 === void 0 ? void 0 : _12.call(_11)) === true;
+                        isUserDevModeEnabled = ((_13 = context === null || context === void 0 ? void 0 : context.getIsDevMode) === null || _13 === void 0 ? void 0 : _13.call(context)) === true;
                         isDevModeForUser = isSettingsDevModeEnabled && isUserDevModeEnabled;
                         eventDispatchPolicy = (0, EventDispatchPolicyUtil_1.getActiveEventDispatchPolicy)(serviceContainer);
-                        isTrackingSuppressed = !!(serviceContainer.getSuppressTrackingCalls() || ((_m = (0, GetFlagsBatchContext_1.getCurrentGetFlagsBatchContext)()) === null || _m === void 0 ? void 0 : _m.suppressTrackingCalls));
+                        isTrackingSuppressed = !!(serviceContainer.getSuppressTrackingCalls() || ((_14 = (0, GetFlagsBatchContext_1.getCurrentGetFlagsBatchContext)()) === null || _14 === void 0 ? void 0 : _14.suppressTrackingCalls));
                         isImpressionDispatchEnabled = !isDevModeForUser && eventDispatchPolicy.shouldDispatchImpressions && !isTrackingSuppressed;
                         shouldFireImpressionEvents = !isDevModeForUser && !isTrackingSuppressed;
-                        isTrackingUsageEnabled = ((_p = (_o = serviceContainer.getSettings()) === null || _o === void 0 ? void 0 : _o.getIsTrackingUsageEnabled) === null || _p === void 0 ? void 0 : _p.call(_o)) === true;
+                        isTrackingUsageEnabled = ((_16 = (_15 = serviceContainer.getSettings()) === null || _15 === void 0 ? void 0 : _15.getIsTrackingUsageEnabled) === null || _16 === void 0 ? void 0 : _16.call(_15)) === true;
                         isVariationShownFired = false;
                         feature = (0, FunctionUtil_1.getFeatureFromKey)(serviceContainer.getSettings(), featureKey);
                         decision = {
@@ -2293,54 +2467,60 @@ var FlagApi = /** @class */ (function () {
                             sId: context.getSessionId(),
                         };
                         storageService = new StorageService_1.StorageService(serviceContainer);
-                        return [4 /*yield*/, new StorageDecorator_1.StorageDecorator().getFeatureFromStorage(featureKey, context, storageService, serviceContainer)];
-                    case 1:
-                        storedData = _z.sent();
-                        storedIsInHoldoutId = (_q = storedData === null || storedData === void 0 ? void 0 : storedData.isInHoldoutId) !== null && _q !== void 0 ? _q : storedData === null || storedData === void 0 ? void 0 : storedData.holdoutGroupId;
-                        storedNotInHoldoutId = (_r = storedData === null || storedData === void 0 ? void 0 : storedData.notInHoldoutId) !== null && _r !== void 0 ? _r : [];
-                        if (!(storedIsInHoldoutId && ((0, DataTypeUtil_1.isArray)(storedIsInHoldoutId) ? storedIsInHoldoutId.length > 0 : true))) return [3 /*break*/, 9];
-                        applicableHoldouts = (0, HoldoutUtil_1.getApplicableHoldouts)(serviceContainer.getSettings(), feature.getId());
-                        if (!(applicableHoldouts.length > 0)) return [3 /*break*/, 9];
-                        _i = 0, applicableHoldouts_1 = applicableHoldouts;
-                        _z.label = 2;
+                        if (!skipStoredDecision) return [3 /*break*/, 1];
+                        _a = {};
+                        return [3 /*break*/, 3];
+                    case 1: return [4 /*yield*/, new StorageDecorator_1.StorageDecorator().getFeatureFromStorage(featureKey, context, storageService, serviceContainer)];
                     case 2:
-                        if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 9];
+                        _a = _26.sent();
+                        _26.label = 3;
+                    case 3:
+                        storedData = _a;
+                        storedIsInHoldoutId = (_17 = storedData === null || storedData === void 0 ? void 0 : storedData.isInHoldoutId) !== null && _17 !== void 0 ? _17 : storedData === null || storedData === void 0 ? void 0 : storedData.holdoutGroupId;
+                        storedNotInHoldoutId = (_18 = storedData === null || storedData === void 0 ? void 0 : storedData.notInHoldoutId) !== null && _18 !== void 0 ? _18 : [];
+                        if (!(storedIsInHoldoutId && ((0, DataTypeUtil_1.isArray)(storedIsInHoldoutId) ? storedIsInHoldoutId.length > 0 : true))) return [3 /*break*/, 11];
+                        applicableHoldouts = (0, HoldoutUtil_1.getApplicableHoldouts)(serviceContainer.getSettings(), feature.getId());
+                        if (!(applicableHoldouts.length > 0)) return [3 /*break*/, 11];
+                        _i = 0, applicableHoldouts_1 = applicableHoldouts;
+                        _26.label = 4;
+                    case 4:
+                        if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 11];
                         holdout = applicableHoldouts_1[_i];
-                        if (!storedIsInHoldoutId.includes(holdout.getId())) return [3 /*break*/, 8];
+                        if (!storedIsInHoldoutId.includes(holdout.getId())) return [3 /*break*/, 10];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_HOLDOUT_DECISION_FOUND, {
                             featureKey: featureKey,
                             userId: context.getId(),
                             holdoutId: storedIsInHoldoutId,
                         }));
                         return [4 /*yield*/, (0, HoldoutUtil_1.getMatchedHoldouts)(serviceContainer, feature, context, storedData)];
-                    case 3:
-                        _a = _z.sent(), matchedHoldouts = _a.matchedHoldouts, notMatchedHoldouts = _a.notMatchedHoldouts, holdoutPayloads = _a.holdoutPayloads;
+                    case 5:
+                        _b = _26.sent(), matchedHoldouts = _b.matchedHoldouts, notMatchedHoldouts = _b.notMatchedHoldouts, holdoutPayloads = _b.holdoutPayloads;
                         updatedHoldoutIds = __spreadArray(__spreadArray([], storedIsInHoldoutId, true), matchedHoldouts.map(function (holdout) { return holdout.getId(); }), true);
                         updatedNotInHoldoutIds = __spreadArray(__spreadArray([], storedNotInHoldoutId, true), notMatchedHoldouts.map(function (holdout) { return holdout.getId(); }), true);
                         // store the updated holdout ids in storage and push the updated not in holdout ids to the notInHoldoutIds array
-                        new StorageDecorator_1.StorageDecorator().setDataInStorage({
+                        persistGetFlagDecision(featureKey, {
                             featureKey: featureKey,
                             context: context,
                             isInHoldoutId: updatedHoldoutIds,
                             notInHoldoutId: updatedNotInHoldoutIds,
                         }, storageService, serviceContainer);
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 7];
-                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 4];
-                        for (_b = 0, holdoutPayloads_1 = holdoutPayloads; _b < holdoutPayloads_1.length; _b++) {
-                            payload = holdoutPayloads_1[_b];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 9];
+                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 6];
+                        for (_c = 0, holdoutPayloads_1 = holdoutPayloads; _c < holdoutPayloads_1.length; _c++) {
+                            payload = holdoutPayloads_1[_c];
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, payload.d.event.props.id, payload.d.event.props.variation, context, featureKey, payload);
                         }
-                        return [3 /*break*/, 7];
-                    case 4:
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 6];
-                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads)];
-                    case 5:
-                        _z.sent();
-                        return [3 /*break*/, 7];
+                        return [3 /*break*/, 9];
                     case 6:
-                        (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads);
-                        _z.label = 7;
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 8];
+                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads)];
                     case 7:
+                        _26.sent();
+                        return [3 /*break*/, 9];
+                    case 8:
+                        (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads);
+                        _26.label = 9;
+                    case 9:
                         // Decision served from holdout storage cache.
                         // The cached holdout variationShown is NOT re-fired, so server has no usage tracking signal.
                         // Send usage tracking call before returning.
@@ -2356,15 +2536,15 @@ var FlagApi = /** @class */ (function () {
                         }
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(false, context.getSessionId(), context.getUuid(), new VariationModel_1.VariationModel()), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
-                    case 8:
+                    case 10:
                         _i++;
-                        return [3 /*break*/, 2];
-                    case 9:
-                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.featureId) && (0, CampaignUtil_1.isFeatureIdPresentInSettings)(serviceContainer.getSettings(), storedData.featureId))) return [3 /*break*/, 14];
-                        if (!(storedData === null || storedData === void 0 ? void 0 : storedData.experimentVariationId)) return [3 /*break*/, 12];
-                        if (!storedData.experimentKey) return [3 /*break*/, 11];
+                        return [3 /*break*/, 4];
+                    case 11:
+                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.featureId) && (0, CampaignUtil_1.isFeatureIdPresentInSettings)(serviceContainer.getSettings(), storedData.featureId))) return [3 /*break*/, 16];
+                        if (!(storedData === null || storedData === void 0 ? void 0 : storedData.experimentVariationId)) return [3 /*break*/, 14];
+                        if (!storedData.experimentKey) return [3 /*break*/, 13];
                         variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
-                        if (!variation) return [3 /*break*/, 11];
+                        if (!variation) return [3 /*break*/, 13];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
@@ -2374,9 +2554,9 @@ var FlagApi = /** @class */ (function () {
                         decision.isUserPartOfCampaign = true;
                         // network calls for holdouts that are newly added in settings and are not present in storage
                         return [4 /*yield*/, (0, HoldoutUtil_1.sendNetworkCallsForNotInHoldouts)(serviceContainer, feature, context, decision, storedData, storageService)];
-                    case 10:
+                    case 12:
                         // network calls for holdouts that are newly added in settings and are not present in storage
-                        _z.sent();
+                        _26.sent();
                         // Experiment decision served from storage cache.
                         // variationShown is NOT re-fired for cached decisions, so server has no usage tracking signal.
                         // Send usage tracking call before returning.
@@ -2391,13 +2571,17 @@ var FlagApi = /** @class */ (function () {
                                 isEnabled: true,
                             });
                         }
+                        // Cached experiment decision served from storage cache.
+                        logFlagEvaluationResult(serviceContainer, featureKey, true, context, variation, undefined, {
+                            stage: 'storage',
+                        });
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(true, context.getSessionId(), context.getUuid(), variation), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
-                    case 11: return [3 /*break*/, 14];
-                    case 12:
-                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.rolloutKey) && (storedData === null || storedData === void 0 ? void 0 : storedData.rolloutId))) return [3 /*break*/, 14];
+                    case 13: return [3 /*break*/, 16];
+                    case 14:
+                        if (!((storedData === null || storedData === void 0 ? void 0 : storedData.rolloutKey) && (storedData === null || storedData === void 0 ? void 0 : storedData.rolloutId))) return [3 /*break*/, 16];
                         variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.rolloutKey, storedData.rolloutVariationId);
-                        if (!variation) return [3 /*break*/, 14];
+                        if (!variation) return [3 /*break*/, 16];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
@@ -2409,16 +2593,19 @@ var FlagApi = /** @class */ (function () {
                             userId: context.getId(),
                         }));
                         return [4 /*yield*/, (0, HoldoutUtil_1.sendNetworkCallsForNotInHoldouts)(serviceContainer, feature, context, decision, storedData, storageService)];
-                    case 13:
-                        updatedNotInHoldoutIds = _z.sent();
+                    case 15:
+                        updatedNotInHoldoutIds = _26.sent();
                         // push the updated not in holdout ids to the notInHoldoutIds array
                         notInHoldoutIds.push.apply(notInHoldoutIds, updatedNotInHoldoutIds);
                         // Rollout decision served from storage cache.
                         // variationShown is NOT re-fired for cached rollout decisions.
                         // Usage tracking call will be dispatched at the end if no other experiment rule matches.
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = variation;
+                        // Cached rollout decision served from storage cache.
+                        winningOutcome = { stage: 'storage' };
                         // fetchFlags only: rebuild the stored rollout (and previously stored holdouts).
                         // Experiment rules and the impact campaign are evaluated fresh below, so they are
                         // omitted here. No-op for getFlag / getFlags.
@@ -2436,8 +2623,8 @@ var FlagApi = /** @class */ (function () {
                         };
                         evaluatedFeatureMap.set(featureKey, featureInfo);
                         Object.assign(passedRulesInformation, featureInfo);
-                        _z.label = 14;
-                    case 14:
+                        _26.label = 16;
+                    case 16:
                         if (!(0, DataTypeUtil_1.isObject)(feature) || feature === undefined) {
                             isRetiredFlag = (0, RetiredFlagUtil_1.isFeatureFlagRetired)(featureKey, serviceContainer.getSettings());
                             shouldSendToDacdn = !isRetiredFlag;
@@ -2447,22 +2634,28 @@ var FlagApi = /** @class */ (function () {
                             // Feature key not found in settings (flag is OFF or not yet created).
                             // No variationShown possible. Send usage tracking call before rejecting.
                             sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget
+                            // log the evaluation result (Feature not found in settings)
+                            logFlagEvaluationResult(serviceContainer, featureKey, false, context, undefined, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.FEATURE_NOT_FOUND, {
+                                featureKey: featureKey,
+                                success: false,
+                                reasons: [{ type: 'featureExists', passed: false }],
+                            }));
                             deferredObject.reject({});
                             return [2 /*return*/, deferredObject.promise];
                         }
                         return [4 /*yield*/, serviceContainer.getSegmentationManager().setContextualData(serviceContainer, feature, context)];
-                    case 15:
-                        _z.sent();
-                        if (!!isEnabled) return [3 /*break*/, 22];
+                    case 17:
+                        _26.sent();
+                        if (!!isEnabled) return [3 /*break*/, 32];
                         return [4 /*yield*/, (0, HoldoutUtil_1.getMatchedHoldouts)(serviceContainer, feature, context, storedData)];
-                    case 16:
-                        _c = _z.sent(), matchedHoldouts = _c.matchedHoldouts, notMatchedHoldouts = _c.notMatchedHoldouts, holdoutPayloads = _c.holdoutPayloads;
+                    case 18:
+                        _d = _26.sent(), matchedHoldouts = _d.matchedHoldouts, notMatchedHoldouts = _d.notMatchedHoldouts, holdoutPayloads = _d.holdoutPayloads, holdoutEvaluations = _d.holdoutEvaluations;
                         decision.isPartOfHoldout = matchedHoldouts !== null && matchedHoldouts.length > 0;
                         if ((matchedHoldouts !== null && matchedHoldouts.length > 0) ||
                             (notMatchedHoldouts !== null && notMatchedHoldouts.length > 0)) {
                             decision.isHoldoutPresent = true;
                         }
-                        if (!(matchedHoldouts !== null && matchedHoldouts.length > 0)) return [3 /*break*/, 21];
+                        if (!(matchedHoldouts !== null && matchedHoldouts.length > 0)) return [3 /*break*/, 27];
                         qualifiedHoldoutNames = matchedHoldouts.map(function (holdout) { return holdout.getName(); }).join(',');
                         decision.holdoutIDs = matchedHoldouts.map(function (holdout) { return holdout.getId(); });
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_IN_HOLDOUT_GROUP, {
@@ -2470,8 +2663,36 @@ var FlagApi = /** @class */ (function () {
                             holdoutGroupName: qualifiedHoldoutNames,
                             featureKey: featureKey,
                         }));
-                        // Store holdout decision in storage
-                        new StorageDecorator_1.StorageDecorator().setDataInStorage({
+                        holdoutResult = void 0;
+                        _e = 0, holdoutEvaluations_1 = holdoutEvaluations;
+                        _26.label = 19;
+                    case 19:
+                        if (!(_e < holdoutEvaluations_1.length)) return [3 /*break*/, 22];
+                        evaluation = holdoutEvaluations_1[_e];
+                        holdout = evaluation.holdout;
+                        _f = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _g = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT];
+                        _5 = {
+                            featureKey: featureKey,
+                            success: !evaluation.isInHoldout,
+                            holdoutId: holdout.getId(),
+                            holdoutGroupName: holdout.getName()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildHoldoutEvaluationReasons)(evaluation, context, serviceContainer)];
+                    case 20:
+                        result = _f.apply(void 0, _g.concat([(_5.reasons = _26.sent(),
+                                _5)]));
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, result);
+                        if (evaluation.isInHoldout) {
+                            holdoutResult = result;
+                        }
+                        _26.label = 21;
+                    case 21:
+                        _e++;
+                        return [3 /*break*/, 19];
+                    case 22:
+                        lastSectionFailure = holdoutResult;
+                        persistGetFlagDecision(featureKey, {
                             featureKey: featureKey,
                             context: context,
                             isInHoldoutId: matchedHoldouts.map(function (holdout) { return holdout.getId(); }),
@@ -2480,37 +2701,64 @@ var FlagApi = /** @class */ (function () {
                         decision['isEnabled'] = false;
                         serviceContainer.getHooksService().set(decision);
                         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 20];
-                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 17];
-                        for (_d = 0, holdoutPayloads_2 = holdoutPayloads; _d < holdoutPayloads_2.length; _d++) {
-                            payload = holdoutPayloads_2[_d];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 26];
+                        if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 23];
+                        for (_h = 0, holdoutPayloads_2 = holdoutPayloads; _h < holdoutPayloads_2.length; _h++) {
+                            payload = holdoutPayloads_2[_h];
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, payload.d.event.props.id, payload.d.event.props.variation, context, featureKey, payload);
                         }
-                        return [3 /*break*/, 20];
-                    case 17:
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 19];
+                        return [3 /*break*/, 26];
+                    case 23:
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 25];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads)];
-                    case 18:
-                        _z.sent();
-                        return [3 /*break*/, 20];
-                    case 19:
+                    case 24:
+                        _26.sent();
+                        return [3 /*break*/, 26];
+                    case 25:
                         (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, holdoutPayloads);
-                        _z.label = 20;
-                    case 20:
+                        _26.label = 26;
+                    case 26:
                         // Holdout variationShown(variation=1) was fired above — server handles usage tracking.
                         // No explicit usage tracking call needed here.
+                        // log the evaluation result (User excluded due to holdout)
+                        logFlagEvaluationResult(serviceContainer, featureKey, false, context, undefined, holdoutResult);
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(false, context.getSessionId(), context.getUuid(), new VariationModel_1.VariationModel()), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
-                    case 21:
+                    case 27:
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_NOT_EXCLUDED_DUE_TO_HOLDOUT, {
                             featureKey: featureKey,
                             userId: context.getId(),
                         }));
+                        _j = 0, holdoutEvaluations_2 = holdoutEvaluations;
+                        _26.label = 28;
+                    case 28:
+                        if (!(_j < holdoutEvaluations_2.length)) return [3 /*break*/, 31];
+                        evaluation = holdoutEvaluations_2[_j];
+                        holdout = evaluation.holdout;
+                        _k = FlagEvaluationReasonModel_1.logFlagSectionResult;
+                        _l = [serviceContainer];
+                        _m = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _o = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT];
+                        _6 = {
+                            featureKey: featureKey,
+                            success: !evaluation.isInHoldout,
+                            holdoutId: holdout.getId(),
+                            holdoutGroupName: holdout.getName()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildHoldoutEvaluationReasons)(evaluation, context, serviceContainer)];
+                    case 29:
+                        _k.apply(void 0, _l.concat([_m.apply(void 0, _o.concat([(_6.reasons = _26.sent(),
+                                    _6)]))]));
+                        _26.label = 30;
+                    case 30:
+                        _j++;
+                        return [3 /*break*/, 28];
+                    case 31:
                         notInHoldoutIds.push.apply(notInHoldoutIds, notMatchedHoldouts.map(function (holdout) { return holdout.getId(); }));
                         if (shouldFireImpressionEvents) {
                             if (serviceContainer.getSettingsService().isGatewayServiceProvided) {
-                                for (_e = 0, holdoutPayloads_3 = holdoutPayloads; _e < holdoutPayloads_3.length; _e++) {
-                                    payload = holdoutPayloads_3[_e];
+                                for (_p = 0, holdoutPayloads_3 = holdoutPayloads; _p < holdoutPayloads_3.length; _p++) {
+                                    payload = holdoutPayloads_3[_p];
                                     (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, payload.d.event.props.id, payload.d.event.props.variation, context, featureKey, payload);
                                 }
                             }
@@ -2524,32 +2772,42 @@ var FlagApi = /** @class */ (function () {
                                 isVariationShownFired = true;
                             }
                         }
-                        _z.label = 22;
-                    case 22:
+                        _26.label = 32;
+                    case 32:
                         rollOutRules = (0, FunctionUtil_1.getSpecificRulesBasedOnType)(feature, CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT);
-                        if (!(rollOutRules.length > 0 && !isEnabled)) return [3 /*break*/, 44];
+                        if (!(rollOutRules.length > 0 && !isEnabled)) return [3 /*break*/, 59];
                         rolloutRulesToEvaluate = [];
-                        _f = 0, rollOutRules_1 = rollOutRules;
-                        _z.label = 23;
-                    case 23:
-                        if (!(_f < rollOutRules_1.length)) return [3 /*break*/, 38];
-                        rule = rollOutRules_1[_f];
+                        _q = 0, rollOutRules_1 = rollOutRules;
+                        _26.label = 33;
+                    case 33:
+                        if (!(_q < rollOutRules_1.length)) return [3 /*break*/, 49];
+                        rule = rollOutRules_1[_q];
                         return [4 /*yield*/, (0, RuleEvaluationUtil_1.evaluateRule)(serviceContainer, feature, rule, context, evaluatedFeatureMap, null, storageService, decision)];
-                    case 24:
-                        evaluateRuleResult = _z.sent();
+                    case 34:
+                        evaluateRuleResult = _26.sent();
                         isForceUserApplicable = evaluateRuleResult[constants_1.Constants.KEY_FORCED_USER_CHECK];
-                        whitelistedObject = evaluateRuleResult.whitelistedObject, updatedDecision = evaluateRuleResult.updatedDecision, payload = evaluateRuleResult.payload;
+                        whitelistedObject = evaluateRuleResult.whitelistedObject, updatedDecision = evaluateRuleResult.updatedDecision, payload = evaluateRuleResult.payload, rolloutSegmentPass = evaluateRuleResult.segmentPass;
                         Object.assign(decision, updatedDecision);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!isForceUserApplicable) return [3 /*break*/, 36];
-                        if (!((0, DataTypeUtil_1.isObject)(whitelistedObject) && Object.keys(whitelistedObject).length > 0)) return [3 /*break*/, 30];
+                        if (!isForceUserApplicable) return [3 /*break*/, 46];
+                        if (!((0, DataTypeUtil_1.isObject)(whitelistedObject) && Object.keys(whitelistedObject).length > 0)) return [3 /*break*/, 40];
                         // set the flag to true if the whitelisted object is not null and has some variations
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = whitelistedObject.variation;
+                        winningOutcome = winningFromCampaign('rollout', rule);
                         decision['isUserPartOfCampaign'] = true;
+                        // Log the rollout result (Forced user matched this rollout)
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: [{ type: 'whitelisting', passed: true }],
+                        }));
                         // set the evaluated feature map with the rollout id, rollout key, and rollout variation id
                         evaluatedFeatureMap.set(featureKey, {
                             rolloutId: rule.getId(),
@@ -2557,21 +2815,21 @@ var FlagApi = /** @class */ (function () {
                             rolloutVariationId: whitelistedObject.variationId,
                         });
                         _updateIntegrationsDecisionObject(rule, whitelistedObject.variation, passedRulesInformation, decision);
-                        if (!!isDevModeForUser) return [3 /*break*/, 29];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 28];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 26];
+                        if (!!isDevModeForUser) return [3 /*break*/, 39];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 38];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 36];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload)];
-                    case 25:
-                        _z.sent();
-                        return [3 /*break*/, 27];
-                    case 26:
+                    case 35:
+                        _26.sent();
+                        return [3 /*break*/, 37];
+                    case 36:
                         if (payload != null) {
                             // push payload to batch payload if gateway service is not provided
                             batchPayload.push(payload);
                         }
-                        _z.label = 27;
-                    case 27: return [3 /*break*/, 29];
-                    case 28:
+                        _26.label = 37;
+                    case 37: return [3 /*break*/, 39];
+                    case 38:
                         // send impression for variation shown
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload);
@@ -2582,72 +2840,99 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 29;
-                    case 29: return [3 /*break*/, 38];
-                    case 30:
+                        _26.label = 39;
+                    case 39: return [3 /*break*/, 49];
+                    case 40:
                         // if pre segment passed, then break the loop and check the traffic allocation
                         rolloutRulesToEvaluate.push(rule);
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 34];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 32];
-                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_s = rule.getVariations()[0]) === null || _s === void 0 ? void 0 : _s.getId(), context, featureKey, payload)];
-                    case 31:
-                        _z.sent();
-                        return [3 /*break*/, 33];
-                    case 32:
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 44];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 42];
+                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_19 = rule.getVariations()[0]) === null || _19 === void 0 ? void 0 : _19.getId(), context, featureKey, payload)];
+                    case 41:
+                        _26.sent();
+                        return [3 /*break*/, 43];
+                    case 42:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 33;
-                    case 33: return [3 /*break*/, 35];
-                    case 34:
+                        _26.label = 43;
+                    case 43: return [3 /*break*/, 45];
+                    case 44:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
-                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_t = rule.getVariations()[0]) === null || _t === void 0 ? void 0 : _t.getId(), context, featureKey, payload);
+                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), (_20 = rule.getVariations()[0]) === null || _20 === void 0 ? void 0 : _20.getId(), context, featureKey, payload);
                         }
                         else {
                             if (payload != null) {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 35;
-                    case 35:
+                        _26.label = 45;
+                    case 45:
                         evaluatedFeatureMap.set(featureKey, {
                             rolloutId: rule.getId(),
                             rolloutKey: rule.getKey(),
-                            rolloutVariationId: (_u = rule.getVariations()[0]) === null || _u === void 0 ? void 0 : _u.getId(),
+                            rolloutVariationId: (_21 = rule.getVariations()[0]) === null || _21 === void 0 ? void 0 : _21.getId(),
                         });
-                        return [3 /*break*/, 38];
-                    case 36: return [3 /*break*/, 37]; // if rule does not satisfy, then check for other ROLLOUT rules
-                    case 37:
-                        _f++;
-                        return [3 /*break*/, 23];
-                    case 38:
-                        if (!(rolloutRulesToEvaluate.length > 0)) return [3 /*break*/, 43];
+                        return [3 /*break*/, 49];
+                    case 46:
+                        rolloutSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(rule);
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: !!rolloutSegmentPass, segments: rolloutSegments }, context, serviceContainer)];
+                    case 47:
+                        rolloutFailReasons = _26.sent();
+                        // evaluateRule failed with empty/pass segments → forced-off or MEG (not traffic).
+                        if (rolloutSegmentPass) {
+                            rolloutFailReasons.push({
+                                type: 'whitelisting',
+                                passed: false,
+                                note: 'forced-off or MEG',
+                            });
+                        }
+                        rolloutRuleFailed = (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: rolloutFailReasons,
+                        });
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, rolloutRuleFailed);
+                        if (!isEnabled) {
+                            lastSectionFailure = rolloutRuleFailed;
+                        }
+                        return [3 /*break*/, 48]; // if rule does not satisfy, then check for other ROLLOUT rules
+                    case 48:
+                        _q++;
+                        return [3 /*break*/, 33];
+                    case 49:
+                        if (!(rolloutRulesToEvaluate.length > 0)) return [3 /*break*/, 58];
                         passedRolloutCampaign = new CampaignModel_1.CampaignModel().modelFromDictionary(rolloutRulesToEvaluate[0]);
                         variation = (0, DecisionUtil_1.evaluateTrafficAndGetVariation)(serviceContainer, passedRolloutCampaign, context);
-                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 43];
+                        rolloutSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(passedRolloutCampaign);
+                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 56];
                         isEnabled = true;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = variation;
                         decision['isUserPartOfCampaign'] = true;
+                        lastSectionFailure = undefined;
+                        winningOutcome = winningFromCampaign('rollout', passedRolloutCampaign);
                         _updateIntegrationsDecisionObject(passedRolloutCampaign, variation, passedRulesInformation, decision);
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 43];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 54];
                         payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, passedRolloutCampaign.getId(), variation.getId(), context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 42];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 40];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 53];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 51];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, passedRolloutCampaign.getId(), variation.getId(), context, featureKey, payload)];
-                    case 39:
-                        _z.sent();
-                        return [3 /*break*/, 41];
-                    case 40:
+                    case 50:
+                        _26.sent();
+                        return [3 /*break*/, 52];
+                    case 51:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 41;
-                    case 41: return [3 /*break*/, 43];
-                    case 42:
+                        _26.label = 52;
+                    case 52: return [3 /*break*/, 54];
+                    case 53:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, passedRolloutCampaign.getId(), variation.getId(), context, featureKey, payload);
                         }
@@ -2656,61 +2941,119 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 43;
-                    case 43: return [3 /*break*/, 45];
-                    case 44:
+                        _26.label = 54;
+                    case 54:
+                        _r = FlagEvaluationReasonModel_1.logFlagSectionResult;
+                        _s = [serviceContainer];
+                        _t = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _u = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT];
+                        _7 = {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: passedRolloutCampaign.getKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: true, segments: rolloutSegments }, context, serviceContainer)];
+                    case 55:
+                        _r.apply(void 0, _s.concat([_t.apply(void 0, _u.concat([(_7.reasons = _26.sent(),
+                                    _7)]))]));
+                        return [3 /*break*/, 58];
+                    case 56:
+                        _v = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _w = [FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT];
+                        _8 = {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: passedRolloutCampaign.getKey(),
+                            ruleKey: passedRolloutCampaign.getRuleKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: false, segments: rolloutSegments }, context, serviceContainer)];
+                    case 57:
+                        rolloutTrafficFailed = _v.apply(void 0, _w.concat([(_8.reasons = _26.sent(),
+                                _8)]));
+                        lastSectionFailure = rolloutTrafficFailed;
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, rolloutTrafficFailed);
+                        _26.label = 58;
+                    case 58: return [3 /*break*/, 60];
+                    case 59:
                         if (rollOutRules.length === 0) {
                             serviceContainer
                                 .getLogManager()
                                 .debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT));
                             shouldCheckForExperimentsRules = true;
                         }
-                        _z.label = 45;
-                    case 45:
-                        if (!shouldCheckForExperimentsRules) return [3 /*break*/, 61];
+                        _26.label = 60;
+                    case 60:
+                        // No rollout rules in settings — one info line for QA, then experiments.
+                        if (shouldCheckForExperimentsRules && rollOutRules.length === 0) {
+                            (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                                featureKey: featureKey,
+                                success: true,
+                                reasons: [{ type: 'rolloutRules', passed: true, note: 'none configured' }],
+                            }));
+                        }
+                        if (!shouldCheckForExperimentsRules) return [3 /*break*/, 83];
                         experimentRulesToEvaluate = [];
                         experimentRules = (0, FunctionUtil_1.getAllExperimentRules)(feature);
                         megGroupWinnerCampaigns = new Map();
-                        _g = 0, experimentRules_1 = experimentRules;
-                        _z.label = 46;
-                    case 46:
-                        if (!(_g < experimentRules_1.length)) return [3 /*break*/, 56];
-                        rule = experimentRules_1[_g];
+                        sectionCodeForRule = function (rule) {
+                            return rule.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE
+                                ? FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.PERSONALIZE_RESULT
+                                : FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT;
+                        };
+                        winningStageForRule = function (rule) {
+                            return rule.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE ? 'personalize' : 'experiment';
+                        };
+                        _x = 0, experimentRules_1 = experimentRules;
+                        _26.label = 61;
+                    case 61:
+                        if (!(_x < experimentRules_1.length)) return [3 /*break*/, 72];
+                        rule = experimentRules_1[_x];
+                        sectionCode = sectionCodeForRule(rule);
                         return [4 /*yield*/, (0, RuleEvaluationUtil_1.evaluateRule)(serviceContainer, feature, rule, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision)];
-                    case 47:
-                        _h = _z.sent(), preSegmentationResult = _h.preSegmentationResult, whitelistedObject = _h.whitelistedObject, updatedDecision = _h.updatedDecision, payload = _h.payload;
+                    case 62:
+                        _y = _26.sent(), preSegmentationResult = _y.preSegmentationResult, whitelistedObject = _y.whitelistedObject, updatedDecision = _y.updatedDecision, payload = _y.payload, experimentSegmentPass = _y.segmentPass;
                         Object.assign(decision, updatedDecision);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!preSegmentationResult) return [3 /*break*/, 54];
-                        if (!(whitelistedObject === null)) return [3 /*break*/, 48];
+                        if (!preSegmentationResult) return [3 /*break*/, 69];
+                        if (!(whitelistedObject === null)) return [3 /*break*/, 63];
                         // whitelistedObject will be null if pre segment passed but whitelisting failed
                         experimentRulesToEvaluate.push(rule);
-                        return [3 /*break*/, 53];
-                    case 48:
+                        return [3 /*break*/, 68];
+                    case 63:
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         decision['isUserPartOfCampaign'] = true;
                         experimentVariationToReturn = whitelistedObject.variation;
+                        winningOutcome = winningFromCampaign(winningStageForRule(rule), rule);
+                        // QA section: forced user matched this experiment / personalize rule.
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(sectionCode, {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: [{ type: 'whitelisting', passed: true }],
+                        }));
                         Object.assign(passedRulesInformation, {
                             experimentId: rule.getId(),
                             experimentKey: rule.getKey(),
                             experimentVariationId: whitelistedObject.variationId,
                         });
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 53];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 52];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 50];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 68];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 67];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 65];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload)];
-                    case 49:
-                        _z.sent();
-                        return [3 /*break*/, 51];
-                    case 50:
+                    case 64:
+                        _26.sent();
+                        return [3 /*break*/, 66];
+                    case 65:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 51;
-                    case 51: return [3 /*break*/, 53];
-                    case 52:
+                        _26.label = 66;
+                    case 66: return [3 /*break*/, 68];
+                    case 67:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, rule.getId(), whitelistedObject.variationId, context, featureKey, payload);
                         }
@@ -2719,39 +3062,77 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 53;
-                    case 53: return [3 /*break*/, 56];
-                    case 54: return [3 /*break*/, 55];
-                    case 55:
-                        _g++;
-                        return [3 /*break*/, 46];
-                    case 56:
-                        if (!(experimentRulesToEvaluate.length > 0)) return [3 /*break*/, 61];
+                        _26.label = 68;
+                    case 68: return [3 /*break*/, 72];
+                    case 69:
+                        experimentSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(rule);
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: !!experimentSegmentPass, segments: experimentSegments }, context, serviceContainer)];
+                    case 70:
+                        experimentFailReasons = _26.sent();
+                        // Segments passed but rule failed → often MEG (mutual exclusion group).
+                        if (experimentSegmentPass) {
+                            experimentFailReasons.push((0, FlagEvaluationReasonUtil_1.buildMegFailureReasonItem)(serviceContainer.getSettings(), rule, megGroupWinnerCampaigns));
+                        }
+                        experimentRuleFailed = (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(sectionCode, {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: experimentFailReasons,
+                        });
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, experimentRuleFailed);
+                        if (!isEnabled) {
+                            lastSectionFailure = experimentRuleFailed;
+                        }
+                        return [3 /*break*/, 71];
+                    case 71:
+                        _x++;
+                        return [3 /*break*/, 61];
+                    case 72:
+                        if (!(experimentRulesToEvaluate.length > 0)) return [3 /*break*/, 82];
                         campaign = new CampaignModel_1.CampaignModel().modelFromDictionary(experimentRulesToEvaluate[0]);
                         variation = (0, DecisionUtil_1.evaluateTrafficAndGetVariation)(serviceContainer, campaign, context);
-                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 61];
+                        experimentSegments = (0, FlagEvaluationReasonUtil_1.getRulePreSegmentationDsl)(campaign);
+                        matchedSectionCode = sectionCodeForRule(campaign);
+                        if (!((0, DataTypeUtil_1.isObject)(variation) && Object.keys(variation).length > 0)) return [3 /*break*/, 79];
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         decision['isUserPartOfCampaign'] = true;
                         experimentVariationToReturn = variation;
+                        winningOutcome = winningFromCampaign(winningStageForRule(campaign), campaign);
                         _updateIntegrationsDecisionObject(campaign, variation, passedRulesInformation, decision);
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 61];
+                        _z = FlagEvaluationReasonModel_1.logFlagSectionResult;
+                        _0 = [serviceContainer];
+                        _1 = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _2 = [matchedSectionCode];
+                        _9 = {
+                            featureKey: featureKey,
+                            success: true,
+                            campaignKey: campaign.getKey(),
+                            ruleKey: campaign.getRuleKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: true, segments: experimentSegments }, context, serviceContainer)];
+                    case 73:
+                        _z.apply(void 0, _0.concat([_1.apply(void 0, _2.concat([(_9.reasons = _26.sent(),
+                                    _9)]))]));
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 78];
                         payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, campaign.getId(), variation.getId(), context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 60];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 58];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 77];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 75];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, campaign.getId(), variation.getId(), context, featureKey, payload)];
-                    case 57:
-                        _z.sent();
-                        return [3 /*break*/, 59];
-                    case 58:
+                    case 74:
+                        _26.sent();
+                        return [3 /*break*/, 76];
+                    case 75:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 59;
-                    case 59: return [3 /*break*/, 61];
-                    case 60:
+                        _26.label = 76;
+                    case 76: return [3 /*break*/, 78];
+                    case 77:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                             (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, campaign.getId(), variation.getId(), context, featureKey, payload);
                         }
@@ -2760,15 +3141,42 @@ var FlagApi = /** @class */ (function () {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 61;
-                    case 61:
-                        // If flag is enabled, store it in data
+                        _26.label = 78;
+                    case 78: return [3 /*break*/, 81];
+                    case 79:
+                        if (!!isEnabled) return [3 /*break*/, 81];
+                        _3 = FlagEvaluationReasonModel_1.createFlagEvaluationReason;
+                        _4 = [matchedSectionCode];
+                        _10 = {
+                            featureKey: featureKey,
+                            success: false,
+                            campaignKey: campaign.getKey(),
+                            ruleKey: campaign.getRuleKey()
+                        };
+                        return [4 /*yield*/, (0, FlagEvaluationReasonUtil_1.buildSegTrafficReasons)({ segmentPass: true, trafficPassed: false, segments: experimentSegments }, context, serviceContainer)];
+                    case 80:
+                        experimentTrafficFailed = _3.apply(void 0, _4.concat([(_10.reasons = _26.sent(),
+                                _10)]));
+                        lastSectionFailure = experimentTrafficFailed;
+                        (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, experimentTrafficFailed);
+                        _26.label = 81;
+                    case 81: return [3 /*break*/, 83];
+                    case 82:
+                        if (experimentRules.length === 0) {
+                            (0, FlagEvaluationReasonModel_1.logFlagSectionResult)(serviceContainer, (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT, {
+                                featureKey: featureKey,
+                                success: true,
+                                reasons: [{ type: 'experimentRules', passed: true, note: 'none configured' }],
+                            }));
+                        }
+                        _26.label = 83;
+                    case 83:
+                        // Persist decision (skipped in QA — persistGetFlagDecision).
                         if (isEnabled) {
-                            // set storage data
-                            new StorageDecorator_1.StorageDecorator().setDataInStorage(__assign(__assign({ featureKey: featureKey, featureId: feature.getId(), context: context }, passedRulesInformation), { notInHoldoutId: notInHoldoutIds }), storageService, serviceContainer);
+                            persistGetFlagDecision(featureKey, __assign(__assign({ featureKey: featureKey, featureId: feature.getId(), context: context }, passedRulesInformation), { notInHoldoutId: notInHoldoutIds }), storageService, serviceContainer);
                         }
                         else {
-                            new StorageDecorator_1.StorageDecorator().setDataInStorage({
+                            persistGetFlagDecision(featureKey, {
                                 featureKey: featureKey,
                                 context: context,
                                 notInHoldoutId: notInHoldoutIds,
@@ -2787,7 +3195,7 @@ var FlagApi = /** @class */ (function () {
                             // send debug event
                             (0, DebuggerServiceUtil_1.sendDebugEventToWingify)(serviceContainer, debugEventProps);
                         }
-                        if (!((_v = feature.getImpactCampaign()) === null || _v === void 0 ? void 0 : _v.getCampaignId())) return [3 /*break*/, 66];
+                        if (!((_22 = feature.getImpactCampaign()) === null || _22 === void 0 ? void 0 : _22.getCampaignId())) return [3 /*break*/, 88];
                         if (isImpressionDispatchEnabled) {
                             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.IMPACT_ANALYSIS, {
                                 userId: context.getId(),
@@ -2795,59 +3203,61 @@ var FlagApi = /** @class */ (function () {
                                 status: isEnabled ? 'enabled' : 'disabled',
                             }));
                         }
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 66];
-                        payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, (_w = feature.getImpactCampaign()) === null || _w === void 0 ? void 0 : _w.getCampaignId(), isEnabled ? 2 : 1, context);
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 88];
+                        payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, (_23 = feature.getImpactCampaign()) === null || _23 === void 0 ? void 0 : _23.getCampaignId(), isEnabled ? 2 : 1, context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
                         }
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 65];
-                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 63];
-                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_x = feature.getImpactCampaign()) === null || _x === void 0 ? void 0 : _x.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload)];
-                    case 62:
-                        _z.sent();
-                        return [3 /*break*/, 64];
-                    case 63:
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 87];
+                        if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 85];
+                        return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_24 = feature.getImpactCampaign()) === null || _24 === void 0 ? void 0 : _24.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload)];
+                    case 84:
+                        _26.sent();
+                        return [3 /*break*/, 86];
+                    case 85:
                         if (payload != null) {
                             batchPayload.push(payload);
                         }
-                        _z.label = 64;
-                    case 64: return [3 /*break*/, 66];
-                    case 65:
+                        _26.label = 86;
+                    case 86: return [3 /*break*/, 88];
+                    case 87:
                         if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
-                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_y = feature.getImpactCampaign()) === null || _y === void 0 ? void 0 : _y.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload);
+                            (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, (_25 = feature.getImpactCampaign()) === null || _25 === void 0 ? void 0 : _25.getCampaignId(), isEnabled ? 2 : 1, context, featureKey, payload);
                         }
                         else {
                             if (payload != null) {
                                 batchPayload.push(payload);
                             }
                         }
-                        _z.label = 66;
-                    case 66:
-                        if (!!isVariationShownFired) return [3 /*break*/, 69];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 68];
+                        _26.label = 88;
+                    case 88:
+                        if (!!isVariationShownFired) return [3 /*break*/, 91];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 90];
                         return [4 /*yield*/, sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey, true)];
-                    case 67:
-                        _z.sent();
-                        return [3 /*break*/, 69];
-                    case 68:
+                    case 89:
+                        _26.sent();
+                        return [3 /*break*/, 91];
+                    case 90:
                         sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget
-                        _z.label = 69;
-                    case 69:
+                        _26.label = 91;
+                    case 91:
                         variationToReturn = experimentVariationToReturn !== null && experimentVariationToReturn !== void 0 ? experimentVariationToReturn : rolloutVariationToReturn;
                         variationModel = variationToReturn
                             ? new VariationModel_1.VariationModel().modelFromDictionary(variationToReturn)
                             : new VariationModel_1.VariationModel();
-                        if (!(!serviceContainer.getSettingsService().isGatewayServiceProvided && batchPayload.length > 0)) return [3 /*break*/, 72];
-                        if (!shouldFireImpressionEvents) return [3 /*break*/, 72];
-                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 71];
+                        // Summary for logs + QA panel (sections above are the step-by-step detail).
+                        logFlagEvaluationResult(serviceContainer, featureKey, isEnabled, context, variationModel, isEnabled ? undefined : lastSectionFailure, isEnabled ? winningOutcome : undefined);
+                        if (!(!serviceContainer.getSettingsService().isGatewayServiceProvided && batchPayload.length > 0)) return [3 /*break*/, 94];
+                        if (!shouldFireImpressionEvents) return [3 /*break*/, 94];
+                        if (!serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 93];
                         return [4 /*yield*/, (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, batchPayload)];
-                    case 70:
-                        _z.sent();
-                        return [3 /*break*/, 72];
-                    case 71:
+                    case 92:
+                        _26.sent();
+                        return [3 /*break*/, 94];
+                    case 93:
                         (0, ImpressionUtil_1.sendImpressionForVariationShownInBatch)(serviceContainer, batchPayload);
-                        _z.label = 72;
-                    case 72:
+                        _26.label = 94;
+                    case 94:
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(isEnabled, context.getSessionId(), context.getUuid(), variationModel), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
                 }
@@ -2858,6 +3268,43 @@ var FlagApi = /** @class */ (function () {
 }());
 exports.FlagApi = FlagApi;
 // Not PRIVATE methods but helper methods. If need be, move them to some util file to be reused by other API(s)
+/** Save getFlag outcome to client storage. No-op in QA mode or for QA-forced flags. */
+function persistGetFlagDecision(featureKey, data, storageService, serviceContainer) {
+    if (serviceContainer.isQaMode()) {
+        return;
+    }
+    if ((0, QaSettingsOverrideUtil_1.isQaOverriddenFeature)(featureKey)) {
+        return;
+    }
+    new StorageDecorator_1.StorageDecorator().setDataInStorage(data, storageService, serviceContainer);
+}
+/** Which rule stage won (rollout / experiment / personalize) for the final QA summary. */
+function winningFromCampaign(stage, campaign) {
+    return {
+        stage: stage,
+        campaignKey: campaign.getKey(),
+        ruleKey: campaign.getRuleKey(),
+    };
+}
+/** One-line final result (enabled + variation, or disabled + last failure). Sent to QA panel in qaMode. */
+function logFlagEvaluationResult(serviceContainer, featureKey, isEnabled, context, variation, failureReason, winningOutcome) {
+    var variationKey = variation && typeof variation.getKey === 'function'
+        ? variation.getKey()
+        : undefined;
+    var reason = isEnabled
+        ? (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EVALUATED, __assign(__assign(__assign(__assign({ featureKey: featureKey, success: true }, ((winningOutcome === null || winningOutcome === void 0 ? void 0 : winningOutcome.stage) ? { winningStage: winningOutcome.stage } : {})), ((winningOutcome === null || winningOutcome === void 0 ? void 0 : winningOutcome.campaignKey) ? { campaignKey: winningOutcome.campaignKey } : {})), ((winningOutcome === null || winningOutcome === void 0 ? void 0 : winningOutcome.ruleKey) ? { ruleKey: winningOutcome.ruleKey } : {})), (variationKey !== undefined && variationKey !== null ? { variationKey: variationKey } : {})))
+        : (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)((failureReason && failureReason.code) || FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.NO_WINNER, {
+            featureKey: featureKey,
+            success: false,
+            failed_reason: failureReason ||
+                (0, FlagEvaluationReasonModel_1.createFlagEvaluationReason)(FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.NO_WINNER, {
+                    featureKey: featureKey,
+                    success: false,
+                    reasons: [],
+                }),
+        });
+    (0, FlagEvaluationReasonModel_1.logFlagFinalEvaluationResult)(serviceContainer, featureKey, isEnabled, context.getId(), reason);
+}
 function _updateIntegrationsDecisionObject(campaign, variation, passedRulesInformation, decision) {
     if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT) {
         Object.assign(passedRulesInformation, {
@@ -3103,6 +3550,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.GetFlagsApi = void 0;
 exports.resolveFlagKeys = resolveFlagKeys;
 var GetFlag_1 = __webpack_require__(/*! ./GetFlag */ "./lib/api/GetFlag.ts");
+var ApiEnum_1 = __webpack_require__(/*! ../enums/ApiEnum */ "./lib/enums/ApiEnum.ts");
 var VariationModel_1 = __webpack_require__(/*! ../models/campaign/VariationModel */ "./lib/models/campaign/VariationModel.ts");
 var ContextModel_1 = __webpack_require__(/*! ../models/user/ContextModel */ "./lib/models/user/ContextModel.ts");
 var GetFlagsBatchContext_1 = __webpack_require__(/*! ../services/GetFlagsBatchContext */ "./lib/services/GetFlagsBatchContext.ts");
@@ -3110,6 +3558,7 @@ var EventDispatchPolicyUtil_1 = __webpack_require__(/*! ../utils/EventDispatchPo
 var megGroupPartitionUtil_1 = __webpack_require__(/*! ../utils/megGroupPartitionUtil */ "./lib/utils/megGroupPartitionUtil.ts");
 var DataTypeUtil_1 = __webpack_require__(/*! ../utils/DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
 var FunctionUtil_1 = __webpack_require__(/*! ../utils/FunctionUtil */ "./lib/utils/FunctionUtil.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ../utils/QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
 /**
  * Browser-only promise queue to serialize getFlags calls.
  * Prevents tracking mode contamination when multiple calls execute concurrently without await.
@@ -3194,15 +3643,20 @@ function evaluateBatch(evaluationBatch, baseContextCopy, serviceContainer, optio
                                 if (!(_i < _a.length)) return [3 /*break*/, 6];
                                 featureKey = _a[_i];
                                 contextModel = new ContextModel_1.ContextModel().modelFromDictionary(__assign({}, baseContextCopy), options);
+                                // One user_context per flag so the QA panel can line up each getFlags evaluation.
+                                (0, QaAssistantChannel_1.notifyQaUserContext)(serviceContainer, contextModel, {
+                                    api: ApiEnum_1.ApiEnum.GET_FLAGS,
+                                    featureKey: featureKey,
+                                });
                                 _e.label = 2;
                             case 2:
                                 _e.trys.push([2, 4, , 5]);
-                                // Same evaluation path as single getFlag. Unknown/failed keys become disabled Flags.
+                                // Same path as getFlag; unknown/failed keys become disabled Flags.
                                 _b = evaluatedFlagsInBatch;
                                 _c = featureKey;
                                 return [4 /*yield*/, GetFlag_1.FlagApi.get(featureKey, contextModel, serviceContainer)];
                             case 3:
-                                // Same evaluation path as single getFlag. Unknown/failed keys become disabled Flags.
+                                // Same path as getFlag; unknown/failed keys become disabled Flags.
                                 _b[_c] = _e.sent();
                                 return [3 /*break*/, 5];
                             case 4:
@@ -3858,6 +4312,13 @@ exports.Constants = {
     MIN_SOCKETS: 50,
     MIN_FREE_SOCKETS: 10,
     MIN_TIMEOUT: 30000,
+    // Iframe URL for the Feature Management QA assistant. Opened by Ctrl+Shift+F+M
+    // or ?wingify_fme_qa_assistant=true. Those turn qaMode on.
+    QA_ASSISTANT_URL: 'https://edge.wingify.net/pd/index.html',
+    // Script QaPanelUtil injects. It draws the panel + FAB and loads the iframe above.
+    QA_HOST_UI_URL: 'https://edge.wingify.net/pd/fme-host-ui.js',
+    // localStorage key for the last QA force payload. Survives the reload after a force.
+    QA_SETTINGS_OVERRIDE_STORAGE_KEY: 'wingify_fme_qa_settings_override',
 };
 var SampledDebugErrorTemplateKeys_1 = __webpack_require__(/*! ./SampledDebugErrorTemplateKeys */ "./lib/constants/SampledDebugErrorTemplateKeys.ts");
 Object.defineProperty(exports, "SAMPLED_DEBUG_ERROR_TEMPLATE_KEYS", ({ enumerable: true, get: function () { return SampledDebugErrorTemplateKeys_1.SAMPLED_DEBUG_ERROR_TEMPLATE_KEYS; } }));
@@ -4193,6 +4654,54 @@ var EventEnum;
 
 /***/ }),
 
+/***/ "./lib/enums/FlagEvaluationReasonCodeEnum.ts":
+/*!***************************************************!*\
+  !*** ./lib/enums/FlagEvaluationReasonCodeEnum.ts ***!
+  \***************************************************/
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.FlagEvaluationReasonCodeEnum = void 0;
+/**
+ * Codes on each getFlag reason object. The QA panel uses `code` to pick a section.
+ *
+ * Section codes: one per holdout / rollout / experiment / personalize step.
+ * FEATURE_NOT_FOUND: the key is not in settings.
+ * NO_WINNER: evaluation finished with no enabling rule.
+ * EVALUATED: final result when the flag is on.
+ */
+var FlagEvaluationReasonCodeEnum;
+(function (FlagEvaluationReasonCodeEnum) {
+    FlagEvaluationReasonCodeEnum["HOLDOUT_RESULT"] = "HOLDOUT_RESULT";
+    FlagEvaluationReasonCodeEnum["ROLLOUT_RESULT"] = "ROLLOUT_RESULT";
+    FlagEvaluationReasonCodeEnum["EXPERIMENT_RESULT"] = "EXPERIMENT_RESULT";
+    FlagEvaluationReasonCodeEnum["PERSONALIZE_RESULT"] = "PERSONALIZE_RESULT";
+    FlagEvaluationReasonCodeEnum["FEATURE_NOT_FOUND"] = "FEATURE_NOT_FOUND";
+    FlagEvaluationReasonCodeEnum["NO_WINNER"] = "NO_WINNER";
+    /** Final FLAG_EVALUATION_RESULT when the flag is enabled */
+    FlagEvaluationReasonCodeEnum["EVALUATED"] = "EVALUATED";
+})(FlagEvaluationReasonCodeEnum || (exports.FlagEvaluationReasonCodeEnum = FlagEvaluationReasonCodeEnum = {}));
+
+
+/***/ }),
+
 /***/ "./lib/enums/HeadersEnum.ts":
 /*!**********************************!*\
   !*** ./lib/enums/HeadersEnum.ts ***!
@@ -4325,6 +4834,56 @@ var PlatformEnum;
     PlatformEnum["CLIENT"] = "client";
     PlatformEnum["SERVER"] = "server";
 })(PlatformEnum || (exports.PlatformEnum = PlatformEnum = {}));
+
+
+/***/ }),
+
+/***/ "./lib/enums/QaEventEnum.ts":
+/*!**********************************!*\
+  !*** ./lib/enums/QaEventEnum.ts ***!
+  \**********************************/
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.QaEventEnum = void 0;
+/**
+ * `type` values the QA iframe listens for. Keep aligned with the QA debugger ingest.
+ *
+ * - accountFlags: catalog of flags/rules/holdouts/MEG
+ * - user_context: who called getFlag / getFlags
+ * - sdk_events: evaluation logs
+ * - network_events: DaCDN events mirrored while qaMode is on (HTTP is skipped)
+ * - info.*: one evaluation step or the final getFlag result
+ */
+var QaEventEnum;
+(function (QaEventEnum) {
+    QaEventEnum["ACCOUNT_FLAGS"] = "accountFlags";
+    QaEventEnum["USER_CONTEXT"] = "user_context";
+    QaEventEnum["SDK_EVENTS"] = "sdk_events";
+    QaEventEnum["NETWORK_EVENTS"] = "network_events";
+    QaEventEnum["INFO_FLAG_EVALUATION_RESULT"] = "info.FLAG_EVALUATION_RESULT";
+    QaEventEnum["INFO_HOLDOUT_RESULT"] = "info.HOLDOUT_RESULT";
+    QaEventEnum["INFO_ROLLOUT_RESULT"] = "info.ROLLOUT_RESULT";
+    QaEventEnum["INFO_EXPERIMENT_RESULT"] = "info.EXPERIMENT_RESULT";
+    QaEventEnum["INFO_PERSONALIZE_RESULT"] = "info.PERSONALIZE_RESULT";
+})(QaEventEnum || (exports.QaEventEnum = QaEventEnum = {}));
 
 
 /***/ }),
@@ -4475,6 +5034,298 @@ var InfoLogMessagesEnum = resolvedMessages.infoMessages;
 exports.InfoLogMessagesEnum = InfoLogMessagesEnum;
 var ErrorLogMessagesEnum = resolvedMessages.errorMessagesV2;
 exports.ErrorLogMessagesEnum = ErrorLogMessagesEnum;
+
+
+/***/ }),
+
+/***/ "./lib/models/FlagEvaluationReasonModel.ts":
+/*!*************************************************!*\
+  !*** ./lib/models/FlagEvaluationReasonModel.ts ***!
+  \*************************************************/
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.createFlagEvaluationReason = createFlagEvaluationReason;
+exports.buildFlagSectionResultDetail = buildFlagSectionResultDetail;
+exports.buildFlagEvaluationResultDetail = buildFlagEvaluationResultDetail;
+exports.logFlagSectionResult = logFlagSectionResult;
+exports.logFlagFinalEvaluationResult = logFlagFinalEvaluationResult;
+/**
+ * Explains why getFlag turned a flag on or off.
+ *
+ * getFlag checks holdouts, rollouts, experiments, and personalize rules.
+ * After each of those checks, it records what happened.
+ * When evaluation finishes, it records the final on/off result.
+ *
+ * This file uses those records to:
+ * 1. Write a short, readable detail in the log message.
+ * 2. Always print that log message.
+ * 3. Send the same details to the QA assistant panel when QA mode is on.
+ *
+ * The individual checks, such as segmentation, traffic, and mutually
+ * exclusive groups (MEG), are prepared in FlagEvaluationReasonUtil.
+ */
+var FlagEvaluationReasonCodeEnum_1 = __webpack_require__(/*! ../enums/FlagEvaluationReasonCodeEnum */ "./lib/enums/FlagEvaluationReasonCodeEnum.ts");
+var QaEventEnum_1 = __webpack_require__(/*! ../enums/QaEventEnum */ "./lib/enums/QaEventEnum.ts");
+var log_messages_1 = __webpack_require__(/*! ../enums/log-messages */ "./lib/enums/log-messages/index.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ../utils/QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
+var LogMessageUtil_1 = __webpack_require__(/*! ../utils/LogMessageUtil */ "./lib/utils/LogMessageUtil.ts");
+/** Creates an evaluation record from a code and any extra details. getFlag uses this to build each record. */
+function createFlagEvaluationReason(code, fields) {
+    return __assign({ code: code }, (fields || {}));
+}
+/** Codes for the individual evaluation steps: holdout, rollout, experiment, and personalize. */
+var SECTION_RESULT_CODES = [
+    FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT,
+    FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT,
+    FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT,
+    FlagEvaluationReasonCodeEnum_1.FlagEvaluationReasonCodeEnum.PERSONALIZE_RESULT,
+];
+/** Writes the log message and sends the same result to the QA panel when QA mode is on. */
+function logAndDeliverFlagEvaluation(serviceContainer, template, qaEventType, data) {
+    var message = (0, LogMessageUtil_1.buildMessage)(template, data);
+    serviceContainer.getLogManager().info(message);
+    try {
+        if (!serviceContainer.isQaMode()) {
+            return;
+        }
+        (0, QaAssistantChannel_1.deliverQaEventToAssistant)({
+            type: qaEventType,
+            timestamp: Date.now(),
+            data: __assign({ level: 'info', message: message }, data),
+        });
+    }
+    catch (_a) {
+        // If the QA panel cannot receive the event, getFlag should still finish normally.
+    }
+}
+/** Turns an expected or actual value into short text, for example `{plan:premium}`. */
+function formatCompactMap(value) {
+    if (value === null || value === undefined) {
+        return '{}';
+    }
+    if (typeof value !== 'object') {
+        return String(value);
+    }
+    var entries = Object.entries(value);
+    if (entries.length === 0) {
+        return '{}';
+    }
+    return "{".concat(entries.map(function (_a) {
+        var k = _a[0], v = _a[1];
+        return "".concat(k, ":").concat(v === undefined ? 'undefined' : String(v));
+    }).join(','), "}");
+}
+/**
+ * Finds the individual targeting conditions that failed.
+ * Conditions can be nested inside and, or, and not groups, or listed in an array.
+ * This looks through those groups and returns only the failed checks themselves.
+ */
+function collectFailingLeafConditions(node, out) {
+    if (out === void 0) { out = []; }
+    if (!node || typeof node !== 'object') {
+        return out;
+    }
+    var condition = node;
+    var children = Array.isArray(node)
+        ? node
+        : Array.isArray(condition.and)
+            ? condition.and
+            : Array.isArray(condition.or)
+                ? condition.or
+                : undefined;
+    if (children) {
+        for (var _i = 0, children_1 = children; _i < children_1.length; _i++) {
+            var child = children_1[_i];
+            collectFailingLeafConditions(child, out);
+        }
+        return out;
+    }
+    if (condition.not && typeof condition.not === 'object') {
+        collectFailingLeafConditions(condition.not, out);
+        return out;
+    }
+    if (condition.passed === false && condition.type) {
+        out.push(condition);
+    }
+    return out;
+}
+/** Adds the expected and actual values to the log text when either one is available. */
+function formatExpectedActual(value) {
+    if (value.expected === undefined && value.actual === undefined) {
+        return '';
+    }
+    return "expected=".concat(formatCompactMap(value.expected), " actual=").concat(formatCompactMap(value.actual));
+}
+/**
+ * Describes one check in a short phrase for the log.
+ *
+ * Example: "segmentation failed | custom_variable failed expected={plan:premium} actual={plan:free}".
+ * For a failed MEG check, it also adds the group and the campaign that won.
+ */
+function formatReasonItemSummary(item) {
+    var status = item.passed ? 'passed' : 'failed';
+    var summary = "".concat(item.type, " ").concat(status);
+    var expectedActual = formatExpectedActual(item);
+    if (expectedActual) {
+        summary += " | ".concat(expectedActual);
+    }
+    if (item.conditions !== undefined) {
+        var failing = collectFailingLeafConditions(item.conditions).map(function (c) {
+            var conditionExpectedActual = formatExpectedActual(c);
+            return "".concat(c.type, " failed").concat(conditionExpectedActual ? " ".concat(conditionExpectedActual) : '');
+        });
+        if (failing.length > 0) {
+            summary += " | ".concat(failing.join(', '));
+        }
+    }
+    if (item.type === 'meg') {
+        if (typeof item.megGroupName === 'string' && item.megGroupName) {
+            summary += " | group=".concat(item.megGroupName);
+        }
+        else if (item.megGroupId !== undefined && item.megGroupId !== null) {
+            summary += " | groupId=".concat(item.megGroupId);
+        }
+        var winner = item.winner;
+        if (winner && typeof winner === 'object') {
+            if (winner.featureKey && winner.ruleKey) {
+                summary += " | winner=".concat(winner.featureKey, "/").concat(winner.ruleKey);
+            }
+            else if (winner.campaignKey) {
+                summary += " | winner=".concat(winner.campaignKey);
+            }
+            else if (winner.campaignId !== undefined && winner.campaignId !== null) {
+                summary += " | winnerCampaignId=".concat(winner.campaignId);
+            }
+        }
+    }
+    if (typeof item.note === 'string' && item.note && !item.passed) {
+        summary += " (".concat(item.note, ")");
+    }
+    return summary;
+}
+/** Adds the holdout, campaign, and rule identifiers to the detail text when they are known. */
+function appendReasonIdentifiers(parts, reason) {
+    if (!reason) {
+        return;
+    }
+    if (reason.holdoutId !== undefined && reason.holdoutId !== null) {
+        var name_1 = reason.holdoutGroupName ? " (".concat(reason.holdoutGroupName, ")") : '';
+        parts.push("holdoutId=".concat(reason.holdoutId).concat(name_1));
+    }
+    if (reason.campaignKey) {
+        parts.push("campaignKey=".concat(reason.campaignKey));
+    }
+    if (reason.ruleKey) {
+        parts.push("ruleKey=".concat(reason.ruleKey));
+    }
+}
+/**
+ * Builds the detail text for one evaluation step.
+ *
+ * It lists the holdout, campaign, and rule when they are known,
+ * followed by a short description of each check.
+ */
+function buildFlagSectionResultDetail(reason) {
+    var parts = [];
+    appendReasonIdentifiers(parts, reason);
+    var reasonSummaries = (reason.reasons || []).map(formatReasonItemSummary);
+    if (reasonSummaries.length > 0) {
+        parts.push(reasonSummaries.join(', '));
+    }
+    return parts.join(' | ');
+}
+/**
+ * Builds the detail text for the final getFlag log.
+ *
+ * When the flag is on, it names the step that enabled it, along with the
+ * campaign, rule, and variation.
+ * When the flag is off, it names the last step that failed and the checks
+ * that failed in that step.
+ */
+function buildFlagEvaluationResultDetail(isEnabled, reason) {
+    var parts = [];
+    if (isEnabled) {
+        if (reason.winningStage) {
+            parts.push("winningStage=".concat(reason.winningStage));
+        }
+        if (reason.campaignKey) {
+            parts.push("campaignKey=".concat(reason.campaignKey));
+        }
+        if (reason.ruleKey) {
+            parts.push("ruleKey=".concat(reason.ruleKey));
+        }
+        if (reason.variationKey) {
+            parts.push("variationKey=".concat(reason.variationKey));
+        }
+    }
+    else {
+        var failed = reason.failed_reason;
+        parts.push("failed_reason=".concat(String((failed === null || failed === void 0 ? void 0 : failed.code) || reason.code)));
+        appendReasonIdentifiers(parts, failed);
+        var failingItems = ((failed === null || failed === void 0 ? void 0 : failed.reasons) || []).filter(function (item) { return !item.passed; });
+        if (failingItems.length > 0) {
+            parts.push(failingItems.map(formatReasonItemSummary).join(', '));
+        }
+    }
+    return parts.length > 0 ? " | ".concat(parts.join(' | ')) : '';
+}
+/**
+ * Logs the result of one holdout, rollout, experiment, or personalize step.
+ *
+ * getFlag calls this once for each holdout or rule it evaluates.
+ * When QA mode is on, the same result is also sent to the QA panel.
+ */
+function logFlagSectionResult(serviceContainer, reason) {
+    var code = String(reason.code);
+    var isSectionResult = SECTION_RESULT_CODES.includes(code);
+    // Each step code has a log message with the same name, and a QA event named `info.<code>`.
+    var template = isSectionResult
+        ? log_messages_1.InfoLogMessagesEnum[code]
+        : log_messages_1.InfoLogMessagesEnum.FLAG_EVALUATION_RESULT;
+    var qaEventType = isSectionResult ? "info.".concat(code) : QaEventEnum_1.QaEventEnum.INFO_FLAG_EVALUATION_RESULT;
+    var outcome = reason.success !== false ? 'passed' : 'failed';
+    var data = __assign(__assign({}, reason), { outcome: outcome, detail: buildFlagSectionResultDetail(reason), status: String(reason.success !== false) });
+    logAndDeliverFlagEvaluation(serviceContainer, template, qaEventType, data);
+}
+/**
+ * Logs whether getFlag ended with the flag enabled or disabled.
+ *
+ * getFlag calls this once, at the end of the evaluation.
+ * When QA mode is on, the same result is also sent to the QA panel.
+ */
+function logFlagFinalEvaluationResult(serviceContainer, featureKey, isEnabled, userId, reason) {
+    var data = __assign(__assign({}, reason), { featureKey: featureKey, status: String(isEnabled), userId: userId, detail: buildFlagEvaluationResultDetail(isEnabled, reason) });
+    logAndDeliverFlagEvaluation(serviceContainer, log_messages_1.InfoLogMessagesEnum.FLAG_EVALUATION_RESULT, QaEventEnum_1.QaEventEnum.INFO_FLAG_EVALUATION_RESULT, data);
+}
 
 
 /***/ }),
@@ -10390,6 +11241,7 @@ var LogMessageUtil_1 = __webpack_require__(/*! ../utils/LogMessageUtil */ "./lib
 var log_messages_1 = __webpack_require__(/*! ../enums/log-messages */ "./lib/enums/log-messages/index.ts");
 var BatchEventsDispatcher_1 = __importDefault(__webpack_require__(/*! ../utils/BatchEventsDispatcher */ "./lib/utils/BatchEventsDispatcher.ts"));
 var SDKMetaUtil_1 = __webpack_require__(/*! ../utils/SDKMetaUtil */ "./lib/utils/SDKMetaUtil.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ../utils/QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
 var BatchEventsQueue = /** @class */ (function () {
     /**
      * Constructor for the BatchEventsQueue
@@ -10449,11 +11301,17 @@ var BatchEventsQueue = /** @class */ (function () {
      * @param payload - The event to enqueue
      */
     BatchEventsQueue.prototype.enqueue = function (payload) {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
         // Block enqueue while panic mode is active — the event must not be queued or dispatched.
         if ((_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getPanicModeForcedRefreshControlService()) === null || _b === void 0 ? void 0 : _b.isPanicModeActivated()) {
             var eventName = (_f = (_e = (_d = (_c = payload === null || payload === void 0 ? void 0 : payload.d) === null || _c === void 0 ? void 0 : _c.event) === null || _d === void 0 ? void 0 : _d.props) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : 'event';
             this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: eventName }));
+            return;
+        }
+        // In QA mode, show the event in the QA panel.
+        // Do not add it to the queue, so it is not sent to DaCDN later.
+        if ((_h = (_g = this.serviceContainer) === null || _g === void 0 ? void 0 : _g.isQaMode) === null || _h === void 0 ? void 0 : _h.call(_g)) {
+            (0, QaAssistantChannel_1.notifyQaDacdnEvent)(this.serviceContainer, (_k = (_j = payload === null || payload === void 0 ? void 0 : payload.d) === null || _j === void 0 ? void 0 : _j.event) === null || _k === void 0 ? void 0 : _k.name, payload);
             return;
         }
         // Enqueue the event in the queue
@@ -11668,6 +12526,7 @@ var ServiceContainer = /** @class */ (function () {
         this.suppressTrackingCalls = false;
         this.suppressMAU = false;
         this.pollingStopCallback = null;
+        this.qaMode = false; // True while QA mode is on.
         this.forceRefreshHandler = null;
         this.internalEventsThrottleService = null;
         this.originalSettingsDocument = {};
@@ -11906,8 +12765,20 @@ var ServiceContainer = /** @class */ (function () {
     ServiceContainer.prototype.stopPolling = function () {
         if (this.pollingStopCallback) {
             this.pollingStopCallback();
-            this.pollingStopCallback = null;
         }
+    };
+    /**
+     * Returns true while QA mode is on.
+     * Other parts of the SDK check this to decide how to behave during QA.
+     */
+    ServiceContainer.prototype.isQaMode = function () {
+        return this.qaMode === true;
+    };
+    /**
+     * Turns QA mode on or off by saving true or false.
+     */
+    ServiceContainer.prototype.setQaMode = function (enabled) {
+        this.qaMode = enabled === true;
     };
     /**
      * Registers the callback used when a successful collect/batch response signals `forceRefresh`.
@@ -13033,6 +13904,7 @@ var constants_1 = __webpack_require__(/*! ../constants */ "./lib/constants/index
 var DebuggerServiceUtil_1 = __webpack_require__(/*! ./DebuggerServiceUtil */ "./lib/utils/DebuggerServiceUtil.ts");
 var NetworkUtil_1 = __webpack_require__(/*! ./NetworkUtil */ "./lib/utils/NetworkUtil.ts");
 var EventEnum_1 = __webpack_require__(/*! ../enums/EventEnum */ "./lib/enums/EventEnum.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ./QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
 var BatchEventsDispatcher = /** @class */ (function () {
     function BatchEventsDispatcher() {
     }
@@ -13054,9 +13926,22 @@ var BatchEventsDispatcher = /** @class */ (function () {
      */
     BatchEventsDispatcher.sendPostApiRequest = function (serviceContainer, properties, payload, flushCallback) {
         return __awaiter(this, void 0, void 0, function () {
-            var deferred, retryConfig, headers, request, _a, variationShownCount, setAttributeCount, customEventCount, extraData;
+            var events, _i, events_1, entry, deferred, retryConfig, headers, request, _a, variationShownCount, setAttributeCount, customEventCount, extraData;
             var _this = this;
-            return __generator(this, function (_b) {
+            var _b, _c;
+            return __generator(this, function (_d) {
+                events = payload === null || payload === void 0 ? void 0 : payload.ev;
+                if (Array.isArray(events)) {
+                    for (_i = 0, events_1 = events; _i < events_1.length; _i++) {
+                        entry = events_1[_i];
+                        (0, QaAssistantChannel_1.notifyQaDacdnEvent)(serviceContainer, (_c = (_b = entry === null || entry === void 0 ? void 0 : entry.d) === null || _b === void 0 ? void 0 : _b.event) === null || _c === void 0 ? void 0 : _c.name, entry);
+                    }
+                }
+                // If QA mode is on, skip the batch HTTP POST. Report success so the queue can clear.
+                if (serviceContainer.isQaMode()) {
+                    flushCallback(null, payload);
+                    return [2 /*return*/, Promise.resolve({ status: 'success', events: payload })];
+                }
                 deferred = new PromiseUtil_1.Deferred();
                 retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
                 headers = {};
@@ -13173,8 +14058,8 @@ var BatchEventsDispatcher = /** @class */ (function () {
         var counts = { variationShownCount: 0, setAttributeCount: 0, customEventCount: 0 };
         var standardEventNames = new Set(Object.values(EventEnum_1.EventEnum));
         var events = (_a = payload === null || payload === void 0 ? void 0 : payload.ev) !== null && _a !== void 0 ? _a : [];
-        for (var _i = 0, events_1 = events; _i < events_1.length; _i++) {
-            var entry = events_1[_i];
+        for (var _i = 0, events_2 = events; _i < events_2.length; _i++) {
+            var entry = events_2[_i];
             var name_1 = (_c = (_b = entry === null || entry === void 0 ? void 0 : entry.d) === null || _b === void 0 ? void 0 : _b.event) === null || _c === void 0 ? void 0 : _c.name;
             if (!name_1) {
                 continue;
@@ -13197,6 +14082,56 @@ var BatchEventsDispatcher = /** @class */ (function () {
 }());
 exports.BatchEventsDispatcher = BatchEventsDispatcher;
 exports["default"] = BatchEventsDispatcher;
+
+
+/***/ }),
+
+/***/ "./lib/utils/BrowserReloadUtil.ts":
+/*!****************************************!*\
+  !*** ./lib/utils/BrowserReloadUtil.ts ***!
+  \****************************************/
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.reloadHostPage = reloadHostPage;
+/**
+ * Reloads the host page after QA open, close, force, or reset.
+ *
+ * Reload is how qaMode, polling, and getFlag storage stay in sync.
+ * Safe on Node (no window): does nothing. Never throws.
+ */
+function reloadHostPage() {
+    var _a;
+    try {
+        if (typeof window !== 'undefined' && typeof ((_a = window.location) === null || _a === void 0 ? void 0 : _a.reload) === 'function') {
+            window.location.reload();
+            return;
+        }
+        if (typeof location !== 'undefined' && typeof location.reload === 'function') {
+            location.reload();
+        }
+    }
+    catch (_b) {
+        // A failed reload must not break the caller.
+    }
+}
 
 
 /***/ }),
@@ -14185,13 +15120,14 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                         ruleType: _forceRuleTypeLabel(campaign),
                         campaignKey: _forceCampaignKey(campaign),
                     }));
-                    return [2 /*return*/, [false, null]];
+                    // Third value: campaign pre-seg was not the failure (forced off).
+                    return [2 /*return*/, [false, null, true]];
                 }
                 return [4 /*yield*/, _checkCampaignWhitelisting(campaign, context, serviceContainer)];
             case 3:
                 whitelistedVariation = _b.sent();
                 if (whitelistedVariation && Object.keys(whitelistedVariation).length > 0) {
-                    return [2 /*return*/, [true, whitelistedVariation]];
+                    return [2 /*return*/, [true, whitelistedVariation, true]];
                 }
                 return [3 /*break*/, 5];
             case 4:
@@ -14214,17 +15150,17 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                 if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB) {
                     // check if the campaign is the winner of the group
                     if (groupWinnerCampaignId === campaignId) {
-                        return [2 /*return*/, [true, null]];
+                        return [2 /*return*/, [true, null, true]];
                     }
                 }
                 else if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
                     // check if the campaign is the winner of the group
                     if (groupWinnerCampaignId === campaignId + '_' + campaign.getVariations()[0].getId()) {
-                        return [2 /*return*/, [true, null]];
+                        return [2 /*return*/, [true, null, true]];
                     }
                 }
                 // as group is already evaluated, no need to check again, return false directly
-                return [2 /*return*/, [false, null]];
+                return [2 /*return*/, [false, null, true]];
             case 6:
                 if (!groupId) return [3 /*break*/, 8];
                 return [4 /*yield*/, new StorageDecorator_1.StorageDecorator().getFeatureFromStorage("".concat(constants_1.Constants.META_MEG_KEY).concat(groupId), context, storageService, serviceContainer)];
@@ -14240,16 +15176,16 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                         if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
                             if (storedData.experimentVariationId === campaign.getVariations()[0].getId()) {
                                 // if personalise then check if the reqeusted variation is the winner
-                                return [2 /*return*/, [true, null]];
+                                return [2 /*return*/, [true, null, true]];
                             }
                             else {
                                 // if requested variation is not the winner then set the winner campaign in the map and return
                                 megGroupWinnerCampaigns.set(groupId, storedData.experimentId + '_' + storedData.experimentVariationId);
-                                return [2 /*return*/, [false, null]];
+                                return [2 /*return*/, [false, null, true]];
                             }
                         }
                         else {
-                            return [2 /*return*/, [true, null]];
+                            return [2 /*return*/, [true, null, true]];
                         }
                     }
                     if (storedData.experimentVariationId != -1) {
@@ -14258,7 +15194,7 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                     else {
                         megGroupWinnerCampaigns.set(groupId, storedData.experimentId);
                     }
-                    return [2 /*return*/, [false, null]];
+                    return [2 /*return*/, [false, null, true]];
                 }
                 _b.label = 8;
             case 8: return [4 /*yield*/, new CampaignDecisionService_1.CampaignDecisionService().getPreSegmentationDecision(campaign, context, serviceContainer)];
@@ -14270,16 +15206,16 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                 winnerCampaign = _b.sent();
                 if (winnerCampaign && winnerCampaign.id === campaignId) {
                     if (winnerCampaign.type === CampaignTypeEnum_1.CampaignTypeEnum.AB) {
-                        return [2 /*return*/, [true, null]];
+                        return [2 /*return*/, [true, null, true]];
                     }
                     else {
                         // if personalise then check if the reqeusted variation is the winner
                         if (winnerCampaign.variations[0].id === campaign.getVariations()[0].getId()) {
-                            return [2 /*return*/, [true, null]];
+                            return [2 /*return*/, [true, null, true]];
                         }
                         else {
                             megGroupWinnerCampaigns.set(groupId, winnerCampaign.id + '_' + winnerCampaign.variations[0].id);
-                            return [2 /*return*/, [false, null]];
+                            return [2 /*return*/, [false, null, true]];
                         }
                     }
                 }
@@ -14290,11 +15226,11 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                     else {
                         megGroupWinnerCampaigns.set(groupId, winnerCampaign.id + '_' + winnerCampaign.variations[0].id);
                     }
-                    return [2 /*return*/, [false, null]];
+                    return [2 /*return*/, [false, null, true]];
                 }
                 megGroupWinnerCampaigns.set(groupId, -1);
-                return [2 /*return*/, [false, null]];
-            case 11: return [2 /*return*/, [isPreSegmentationPassed, null]];
+                return [2 /*return*/, [false, null, true]];
+            case 11: return [2 /*return*/, [isPreSegmentationPassed, null, isPreSegmentationPassed]];
         }
     });
 }); };
@@ -15215,6 +16151,554 @@ function sendRequest(method, request, logManager) {
 
 /***/ }),
 
+/***/ "./lib/utils/FlagEvaluationReasonUtil.ts":
+/*!***********************************************!*\
+  !*** ./lib/utils/FlagEvaluationReasonUtil.ts ***!
+  \***********************************************/
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+var __generator = (this && this.__generator) || function (thisArg, body) {
+    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g = Object.create((typeof Iterator === "function" ? Iterator : Object).prototype);
+    return g.next = verb(0), g["throw"] = verb(1), g["return"] = verb(2), typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
+    function verb(n) { return function (v) { return step([n, v]); }; }
+    function step(op) {
+        if (f) throw new TypeError("Generator is already executing.");
+        while (g && (g = 0, op[0] && (_ = 0)), _) try {
+            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
+            if (y = 0, t) op = [op[0] & 2, t.value];
+            switch (op[0]) {
+                case 0: case 1: t = op; break;
+                case 4: _.label++; return { value: op[1], done: false };
+                case 5: _.label++; y = op[1]; op = [0]; continue;
+                case 7: op = _.ops.pop(); _.trys.pop(); continue;
+                default:
+                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
+                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
+                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
+                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
+                    if (t[2]) _.ops.pop();
+                    _.trys.pop(); continue;
+            }
+            op = body.call(thisArg, _);
+        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
+        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
+    }
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.buildSegmentConditionTree = buildSegmentConditionTree;
+exports.buildSegmentationReasonItem = buildSegmentationReasonItem;
+exports.buildHoldoutEvaluationReasons = buildHoldoutEvaluationReasons;
+exports.getRulePreSegmentationDsl = getRulePreSegmentationDsl;
+exports.buildSegTrafficReasons = buildSegTrafficReasons;
+exports.buildMegFailureReasonItem = buildMegFailureReasonItem;
+/**
+ * Builds the list of checks that explain the result of each getFlag step.
+ *
+ * When a user does not match the targeting rules, this file looks at those
+ * rules, including groups joined by and, or, and not. For each failed check,
+ * it records the value that was expected and the value the user actually had,
+ * so the QA panel can show why the user did not match.
+ *
+ * It also records the checks for holdouts, the traffic checks for rollouts
+ * and experiments, and the details of a mutually exclusive group (MEG) failure,
+ * such as the group name and the flag or rule that won.
+ */
+var SegmentOperatorValueEnum_1 = __webpack_require__(/*! ../packages/segmentation-evaluator/enums/SegmentOperatorValueEnum */ "./lib/packages/segmentation-evaluator/enums/SegmentOperatorValueEnum.ts");
+var SegmentUtil_1 = __webpack_require__(/*! ../packages/segmentation-evaluator/utils/SegmentUtil */ "./lib/packages/segmentation-evaluator/utils/SegmentUtil.ts");
+var CampaignTypeEnum_1 = __webpack_require__(/*! ../enums/CampaignTypeEnum */ "./lib/enums/CampaignTypeEnum.ts");
+var DataTypeUtil_1 = __webpack_require__(/*! ./DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
+var CampaignUtil_1 = __webpack_require__(/*! ./CampaignUtil */ "./lib/utils/CampaignUtil.ts");
+/** Returns the value that a targeting check expected the user to have. */
+function buildLeafExpected(type, operand) {
+    var _a;
+    if (type === SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.CUSTOM_VARIABLE && (0, DataTypeUtil_1.isObject)(operand)) {
+        var kv = (0, SegmentUtil_1.getKeyValue)(operand);
+        if ((kv === null || kv === void 0 ? void 0 : kv.key) != null) {
+            return _a = {}, _a[String(kv.key)] = kv.value, _a;
+        }
+    }
+    return operand;
+}
+/** Returns the value that the user actually had for a targeting check. */
+function buildLeafActual(type, operand, context) {
+    var _a;
+    var _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s;
+    var customVariables = ((_b = context === null || context === void 0 ? void 0 : context.getCustomVariables) === null || _b === void 0 ? void 0 : _b.call(context)) || {};
+    var location = ((_e = (_d = (_c = context === null || context === void 0 ? void 0 : context.getVwo) === null || _c === void 0 ? void 0 : _c.call(context)) === null || _d === void 0 ? void 0 : _d.getLocation) === null || _e === void 0 ? void 0 : _e.call(_d)) || {};
+    var uaInfo = ((_h = (_g = (_f = context === null || context === void 0 ? void 0 : context.getVwo) === null || _f === void 0 ? void 0 : _f.call(context)) === null || _g === void 0 ? void 0 : _g.getUaInfo) === null || _h === void 0 ? void 0 : _h.call(_g)) || {};
+    // Return the actual value in the same format as the expected value, so the two are easy to compare.
+    switch (type) {
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.CUSTOM_VARIABLE: {
+            if (!(0, DataTypeUtil_1.isObject)(operand)) {
+                return undefined;
+            }
+            var kv = (0, SegmentUtil_1.getKeyValue)(operand);
+            if ((kv === null || kv === void 0 ? void 0 : kv.key) == null) {
+                return undefined;
+            }
+            var key = String(kv.key);
+            return _a = {},
+                _a[key] = Object.prototype.hasOwnProperty.call(customVariables, key) ? customVariables[key] : undefined,
+                _a;
+        }
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.USER:
+            return (_j = context === null || context === void 0 ? void 0 : context.getId) === null || _j === void 0 ? void 0 : _j.call(context);
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.UA:
+            return (_k = context === null || context === void 0 ? void 0 : context.getUserAgent) === null || _k === void 0 ? void 0 : _k.call(context);
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.IP:
+            return (_l = context === null || context === void 0 ? void 0 : context.getIpAddress) === null || _l === void 0 ? void 0 : _l.call(context);
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.BROWSER_VERSION:
+            return (_m = uaInfo.browser_version) !== null && _m !== void 0 ? _m : uaInfo.browserVersion;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OS_VERSION:
+            return (_o = uaInfo.os_version) !== null && _o !== void 0 ? _o : uaInfo.osVersion;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OPERATING_SYSTEM:
+            return uaInfo.os;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.BROWSER_AGENT:
+            return (_p = uaInfo.browser_string) !== null && _p !== void 0 ? _p : uaInfo.browserString;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.DEVICE_TYPE:
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.DEVICE:
+            return (_q = uaInfo.device) !== null && _q !== void 0 ? _q : uaInfo.device_type;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.COUNTRY:
+            return location.country;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.REGION:
+            return location.region;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.CITY:
+            return location.city;
+        case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.WEB_CAMPAIGN_VARIATION:
+            return (_s = (_r = context === null || context === void 0 ? void 0 : context.getPlatformVariables) === null || _r === void 0 ? void 0 : _r.call(context)) === null || _s === void 0 ? void 0 : _s.webTestingCampaigns;
+        default:
+            return undefined;
+    }
+}
+/**
+ * Checks one targeting condition again to see whether the user passed it.
+ * Returns false when there is no service container, or when the check fails with an error.
+ */
+function evaluateLeafPassed(type, operand, customVariables, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var _a;
+        var _b;
+        return __generator(this, function (_c) {
+            switch (_c.label) {
+                case 0:
+                    if (!serviceContainer) {
+                        return [2 /*return*/, false];
+                    }
+                    _c.label = 1;
+                case 1:
+                    _c.trys.push([1, 3, , 4]);
+                    return [4 /*yield*/, serviceContainer
+                            .getSegmentationManager()
+                            .validateSegmentation((_b = {}, _b[type] = operand, _b), customVariables)];
+                case 2: return [2 /*return*/, _c.sent()];
+                case 3:
+                    _a = _c.sent();
+                    return [2 /*return*/, false];
+                case 4: return [2 /*return*/];
+            }
+        });
+    });
+}
+/**
+ * Builds the result of one targeting check, including whether it passed.
+ * The expected and actual values are added only when the check failed.
+ */
+function buildLeafCondition(type, operand, context, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var customVariables, passed, condition;
+        var _a;
+        return __generator(this, function (_b) {
+            switch (_b.label) {
+                case 0:
+                    customVariables = ((_a = context === null || context === void 0 ? void 0 : context.getCustomVariables) === null || _a === void 0 ? void 0 : _a.call(context)) || {};
+                    return [4 /*yield*/, evaluateLeafPassed(type, operand, customVariables, serviceContainer)];
+                case 1:
+                    passed = _b.sent();
+                    condition = {
+                        type: type,
+                        passed: passed,
+                    };
+                    if (!passed) {
+                        condition.expected = buildLeafExpected(type, operand);
+                        condition.actual = buildLeafActual(type, operand, context);
+                    }
+                    return [2 /*return*/, condition];
+            }
+        });
+    });
+}
+/**
+ * Builds the targeting rules in a form the QA panel can show.
+ * Every check and every group says whether it passed.
+ * A failed check also includes the expected value and the user's actual value.
+ */
+function buildSegmentConditionTree(dsl, context, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var keys, children, _i, keys_1, operator_1, node, operator;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
+                case 0:
+                    if (!dsl || !(0, DataTypeUtil_1.isObject)(dsl)) {
+                        return [2 /*return*/, null];
+                    }
+                    keys = Object.keys(dsl);
+                    if (keys.length === 0) {
+                        return [2 /*return*/, null];
+                    }
+                    if (!(keys.length > 1)) return [3 /*break*/, 5];
+                    children = [];
+                    _i = 0, keys_1 = keys;
+                    _a.label = 1;
+                case 1:
+                    if (!(_i < keys_1.length)) return [3 /*break*/, 4];
+                    operator_1 = keys_1[_i];
+                    return [4 /*yield*/, buildSegmentConditionNode(operator_1, dsl[operator_1], context, serviceContainer)];
+                case 2:
+                    node = _a.sent();
+                    if (node) {
+                        children.push(node);
+                    }
+                    _a.label = 3;
+                case 3:
+                    _i++;
+                    return [3 /*break*/, 1];
+                case 4:
+                    if (children.length === 0) {
+                        return [2 /*return*/, null];
+                    }
+                    if (children.length === 1) {
+                        return [2 /*return*/, children[0]];
+                    }
+                    return [2 /*return*/, {
+                            and: children,
+                            passed: children.every(function (child) { return child.passed; }),
+                        }];
+                case 5:
+                    operator = keys[0];
+                    return [2 /*return*/, buildSegmentConditionNode(operator, dsl[operator], context, serviceContainer)];
+            }
+        });
+    });
+}
+/** Builds the result for one part of the targeting rules: an and, or, or not group, or a single check. */
+function buildSegmentConditionNode(operator, operand, context, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var children, _i, operand_1, node, child, children, _a, operand_2, node, child, child;
+        return __generator(this, function (_b) {
+            switch (_b.label) {
+                case 0:
+                    if (!(operator === SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.AND)) return [3 /*break*/, 5];
+                    children = [];
+                    if (!Array.isArray(operand)) return [3 /*break*/, 4];
+                    _i = 0, operand_1 = operand;
+                    _b.label = 1;
+                case 1:
+                    if (!(_i < operand_1.length)) return [3 /*break*/, 4];
+                    node = operand_1[_i];
+                    if (!(0, DataTypeUtil_1.isObject)(node)) {
+                        return [3 /*break*/, 3];
+                    }
+                    return [4 /*yield*/, buildSegmentConditionTree(node, context, serviceContainer)];
+                case 2:
+                    child = _b.sent();
+                    if (child) {
+                        children.push(child);
+                    }
+                    _b.label = 3;
+                case 3:
+                    _i++;
+                    return [3 /*break*/, 1];
+                case 4: return [2 /*return*/, {
+                        and: children,
+                        passed: children.length > 0 && children.every(function (child) { return child.passed; }),
+                    }];
+                case 5:
+                    if (!(operator === SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OR)) return [3 /*break*/, 10];
+                    children = [];
+                    if (!Array.isArray(operand)) return [3 /*break*/, 9];
+                    _a = 0, operand_2 = operand;
+                    _b.label = 6;
+                case 6:
+                    if (!(_a < operand_2.length)) return [3 /*break*/, 9];
+                    node = operand_2[_a];
+                    if (!(0, DataTypeUtil_1.isObject)(node)) {
+                        return [3 /*break*/, 8];
+                    }
+                    return [4 /*yield*/, buildSegmentConditionTree(node, context, serviceContainer)];
+                case 7:
+                    child = _b.sent();
+                    if (child) {
+                        children.push(child);
+                    }
+                    _b.label = 8;
+                case 8:
+                    _a++;
+                    return [3 /*break*/, 6];
+                case 9: return [2 /*return*/, {
+                        or: children,
+                        passed: children.some(function (child) { return child.passed; }),
+                    }];
+                case 10:
+                    if (!(operator === SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.NOT)) return [3 /*break*/, 12];
+                    if (!(0, DataTypeUtil_1.isObject)(operand)) {
+                        return [2 /*return*/, {
+                                not: { type: 'unknown', passed: false },
+                                passed: true,
+                            }];
+                    }
+                    return [4 /*yield*/, buildSegmentConditionTree(operand, context, serviceContainer)];
+                case 11:
+                    child = (_b.sent()) || {
+                        type: 'unknown',
+                        passed: false,
+                    };
+                    return [2 /*return*/, {
+                            not: child,
+                            passed: !child.passed,
+                        }];
+                case 12: return [2 /*return*/, buildLeafCondition(operator, operand, context, serviceContainer)];
+            }
+        });
+    });
+}
+/**
+ * Builds the segmentation result: whether the user matched the targeting rules.
+ * If the user did not match, it also includes the targeting checks so the QA panel
+ * can show which check failed.
+ */
+function buildSegmentationReasonItem(passed, dsl, context, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var item, conditions;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
+                case 0:
+                    item = {
+                        type: 'segmentation',
+                        passed: passed,
+                    };
+                    if (!!passed) return [3 /*break*/, 2];
+                    return [4 /*yield*/, buildSegmentConditionTree(dsl, context, serviceContainer)];
+                case 1:
+                    conditions = _a.sent();
+                    if (conditions) {
+                        item.conditions = conditions;
+                    }
+                    _a.label = 2;
+                case 2: return [2 /*return*/, item];
+            }
+        });
+    });
+}
+/**
+ * Builds the checks for one holdout.
+ *
+ * The segmentation check is always included. The traffic check is included only
+ * when segmentation passed, because traffic is not checked if the user did not
+ * match the holdout's targeting rules.
+ */
+function buildHoldoutEvaluationReasons(evaluation, context, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var segments, reasons;
+        var _a, _b;
+        return __generator(this, function (_c) {
+            switch (_c.label) {
+                case 0:
+                    segments = ((_b = (_a = evaluation.holdout).getSegments) === null || _b === void 0 ? void 0 : _b.call(_a)) || {};
+                    return [4 /*yield*/, buildSegmentationReasonItem(evaluation.segmentPass, segments, context, serviceContainer)];
+                case 1:
+                    reasons = [
+                        _c.sent()
+                    ];
+                    if (evaluation.segmentPass) {
+                        reasons.push({
+                            type: 'traffic',
+                            passed: evaluation.isInHoldout,
+                        });
+                    }
+                    return [2 /*return*/, reasons];
+            }
+        });
+    });
+}
+/**
+ * Returns the targeting rules that getFlag uses for this rule.
+ *
+ * For a rollout or personalize rule, these are the targeting rules of its first variation.
+ * For an experiment, these are the targeting rules of the campaign.
+ * These must be the same rules used during evaluation, so the QA result describes the check that actually ran.
+ */
+function getRulePreSegmentationDsl(rule) {
+    var _a, _b, _c, _d, _e, _f;
+    if (!rule) {
+        return {};
+    }
+    var type = (_a = rule.getType) === null || _a === void 0 ? void 0 : _a.call(rule);
+    if (type === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT || type === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
+        return ((_e = (_d = (_c = (_b = rule.getVariations) === null || _b === void 0 ? void 0 : _b.call(rule)) === null || _c === void 0 ? void 0 : _c[0]) === null || _d === void 0 ? void 0 : _d.getSegments) === null || _e === void 0 ? void 0 : _e.call(_d)) || {};
+    }
+    return ((_f = rule.getSegments) === null || _f === void 0 ? void 0 : _f.call(rule)) || {};
+}
+/**
+ * Builds the checks for a rollout, experiment, or personalize rule.
+ *
+ * The segmentation check is always included. The traffic check is added only
+ * when segmentation passed and traffic was checked.
+ * If a user was forced into a rule through a whitelist, getFlag records that separately.
+ */
+function buildSegTrafficReasons(options, context, serviceContainer) {
+    return __awaiter(this, void 0, void 0, function () {
+        var segments, reasons;
+        var _a;
+        return __generator(this, function (_b) {
+            switch (_b.label) {
+                case 0:
+                    segments = (_a = options.segments) !== null && _a !== void 0 ? _a : getRulePreSegmentationDsl(options.rule);
+                    return [4 /*yield*/, buildSegmentationReasonItem(options.segmentPass, segments, context, serviceContainer)];
+                case 1:
+                    reasons = [
+                        _b.sent()
+                    ];
+                    if (options.segmentPass && options.trafficPassed !== undefined) {
+                        reasons.push({
+                            type: 'traffic',
+                            passed: options.trafficPassed,
+                        });
+                    }
+                    return [2 /*return*/, reasons];
+            }
+        });
+    });
+}
+/**
+ * Builds the result for a rule that failed because of a mutually exclusive group (MEG).
+ *
+ * It includes the group id and name. If the campaign that won in that group is known,
+ * it also includes that winning flag or rule.
+ */
+function buildMegFailureReasonItem(settings, campaign, megGroupWinnerCampaigns) {
+    var _a, _b, _c, _d, _e, _f;
+    var item = {
+        type: 'meg',
+        passed: false,
+    };
+    if (!settings || !campaign) {
+        return item;
+    }
+    var variationId = ((_a = campaign.getType) === null || _a === void 0 ? void 0 : _a.call(campaign)) === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE ? ((_f = (_e = (_d = (_c = (_b = campaign.getVariations) === null || _b === void 0 ? void 0 : _b.call(campaign)) === null || _c === void 0 ? void 0 : _c[0]) === null || _d === void 0 ? void 0 : _d.getId) === null || _e === void 0 ? void 0 : _e.call(_d)) !== null && _f !== void 0 ? _f : null) : null;
+    var group = (0, CampaignUtil_1.getGroupDetailsIfCampaignPartOfIt)(settings, campaign.getId(), variationId);
+    if (group.groupId == null) {
+        return item;
+    }
+    var megGroupId = Number(group.groupId);
+    if (!isNaN(megGroupId)) {
+        item.megGroupId = megGroupId;
+    }
+    if (group.groupName) {
+        item.megGroupName = group.groupName;
+    }
+    var winnerRaw = getMegWinnerFromMap(megGroupWinnerCampaigns, group.groupId);
+    if (winnerRaw === undefined || winnerRaw === null || winnerRaw === -1 || winnerRaw === '-1') {
+        return item;
+    }
+    var winner = resolveMegWinner(settings, winnerRaw);
+    if (winner) {
+        item.winner = winner;
+    }
+    return item;
+}
+/** Finds the winner of a mutually exclusive group, whether the group id was stored as a number or as text. */
+function getMegWinnerFromMap(megGroupWinnerCampaigns, groupId) {
+    if (!megGroupWinnerCampaigns) {
+        return undefined;
+    }
+    if (megGroupWinnerCampaigns.has(groupId)) {
+        return megGroupWinnerCampaigns.get(groupId);
+    }
+    var asNumber = Number(groupId);
+    if (!isNaN(asNumber) && megGroupWinnerCampaigns.has(asNumber)) {
+        return megGroupWinnerCampaigns.get(asNumber);
+    }
+    var asString = String(groupId);
+    if (megGroupWinnerCampaigns.has(asString)) {
+        return megGroupWinnerCampaigns.get(asString);
+    }
+    return undefined;
+}
+/**
+ * Finds the feature and rule that belong to the campaign that won in a mutually exclusive group.
+ *
+ * The winner is stored as a campaign id. For a personalize rule, it is stored as
+ * `campaignId_variationId`. This looks up the matching feature key and rule key
+ * so the QA panel can show them.
+ */
+function resolveMegWinner(settings, winnerRaw) {
+    var parts = String(winnerRaw).split('_');
+    var campaignId = Number(parts[0]);
+    if (isNaN(campaignId)) {
+        return null;
+    }
+    var variationId = parts.length > 1 ? Number(parts[1]) : null;
+    var hasVariationId = variationId !== null && !isNaN(variationId);
+    for (var _i = 0, _a = settings.getFeatures() || []; _i < _a.length; _i++) {
+        var feature = _a[_i];
+        for (var _b = 0, _c = feature.getRules() || []; _b < _c.length; _b++) {
+            var rule = _c[_b];
+            if (rule.getCampaignId() !== campaignId) {
+                continue;
+            }
+            if (hasVariationId && rule.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
+                if (rule.getVariationId() !== variationId) {
+                    continue;
+                }
+            }
+            var winner = {
+                campaignId: campaignId,
+                featureKey: feature.getKey(),
+                ruleKey: rule.getRuleKey(),
+            };
+            var campaignKey_1 = (0, CampaignUtil_1.getCampaignKeyFromCampaignId)(settings, campaignId);
+            if (campaignKey_1) {
+                winner.campaignKey = campaignKey_1;
+            }
+            return winner;
+        }
+    }
+    var campaignKey = (0, CampaignUtil_1.getCampaignKeyFromCampaignId)(settings, campaignId);
+    if (campaignKey) {
+        return { campaignId: campaignId, campaignKey: campaignKey };
+    }
+    return { campaignId: campaignId };
+}
+
+
+/***/ }),
+
 /***/ "./lib/utils/FunctionUtil.ts":
 /*!***********************************!*\
   !*** ./lib/utils/FunctionUtil.ts ***!
@@ -15742,7 +17226,7 @@ function getApplicableHoldouts(settings, featureId) {
  */
 function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
     return __awaiter(this, void 0, void 0, function () {
-        var settings, isInHoldoutIds, notInHoldoutIds, alreadyEvaluatedHoldoutIds, featureId, applicableHoldouts, notMatchedHoldouts, matchedHoldouts, holdoutPayloads, _i, applicableHoldouts_1, holdout, segments, segmentPass, variationId, isInHoldout, hashKey, bucket, payload;
+        var settings, isInHoldoutIds, notInHoldoutIds, alreadyEvaluatedHoldoutIds, featureId, applicableHoldouts, notMatchedHoldouts, matchedHoldouts, holdoutPayloads, holdoutEvaluations, _i, applicableHoldouts_1, holdout, segments, segmentPass, variationId, isInHoldout, hashKey, bucket, payload;
         var _a, _b;
         return __generator(this, function (_c) {
             switch (_c.label) {
@@ -15755,10 +17239,12 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     applicableHoldouts = getApplicableHoldouts(settings, featureId);
                     notMatchedHoldouts = [];
                     // if there are no applicable holdouts, return null
-                    if (!applicableHoldouts.length)
-                        return [2 /*return*/, { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [] }];
+                    if (!applicableHoldouts.length) {
+                        return [2 /*return*/, { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [], holdoutEvaluations: [] }];
+                    }
                     matchedHoldouts = [];
                     holdoutPayloads = [];
+                    holdoutEvaluations = [];
                     _i = 0, applicableHoldouts_1 = applicableHoldouts;
                     _c.label = 1;
                 case 1:
@@ -15797,6 +17283,8 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                         }));
                         variationId = index_1.Constants.VARIATION_NOT_PART_OF_HOLDOUT; // NOT IN holdout
                         notMatchedHoldouts.push(holdout);
+                        // Segmentation failed: user is not in holdout. QA reasons will show the failed segments.
+                        holdoutEvaluations.push({ holdout: holdout, isInHoldout: false, segmentPass: false });
                     }
                     else {
                         hashKey = "".concat(settings.getAccountId(), "_").concat(holdout.getId(), "_").concat(context.getId());
@@ -15824,6 +17312,12 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                             }));
                             notMatchedHoldouts.push(holdout);
                         }
+                        // Segmentation passed; traffic decided in vs out. QA logs both checks.
+                        holdoutEvaluations.push({
+                            holdout: holdout,
+                            isInHoldout: isInHoldout,
+                            segmentPass: true,
+                        });
                     }
                     payload = (0, NetworkUtil_1.createHoldoutPayload)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, holdout.getId(), // campaignId is the holdoutId
                     variationId, // 1 if IN holdout, 2 if NOT IN holdout
@@ -15837,6 +17331,7 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                         matchedHoldouts: matchedHoldouts,
                         notMatchedHoldouts: notMatchedHoldouts,
                         holdoutPayloads: holdoutPayloads,
+                        holdoutEvaluations: holdoutEvaluations,
                     }];
             }
         });
@@ -17205,6 +18700,7 @@ var DebuggerServiceUtil_1 = __webpack_require__(/*! ./DebuggerServiceUtil */ "./
 var ApiEnum_1 = __webpack_require__(/*! ../enums/ApiEnum */ "./lib/enums/ApiEnum.ts");
 var CampaignTypeEnum_1 = __webpack_require__(/*! ../enums/CampaignTypeEnum */ "./lib/enums/CampaignTypeEnum.ts");
 var SDKMetaUtil_1 = __webpack_require__(/*! ./SDKMetaUtil */ "./lib/utils/SDKMetaUtil.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ./QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
 /**
  * Constructs the settings path with API key and account ID.
  * @param {string} sdkKey - The API key.
@@ -17553,6 +19049,11 @@ function sendPostApiRequest(serviceContainer_1, properties_1, payload_1, userId_
         return __generator(this, function (_b) {
             switch (_b.label) {
                 case 0:
+                    // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+                    if (serviceContainer.isQaMode()) {
+                        (0, QaAssistantChannel_1.notifyQaDacdnEvent)(serviceContainer, properties === null || properties === void 0 ? void 0 : properties.en, payload);
+                        return [2 /*return*/];
+                    }
                     retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
                     isGatewayServiceConfigured = Boolean((_a = serviceContainer.getWingifyOptions()) === null || _a === void 0 ? void 0 : _a.gatewayService);
                     headers = {};
@@ -17774,6 +19275,11 @@ function sendEvent(serviceContainer, properties, payload, eventName) {
         var deferredObject, isGatewayServiceConfigured, retryConfig, request;
         var _a;
         return __generator(this, function (_b) {
+            // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+            if (serviceContainer.isQaMode()) {
+                (0, QaAssistantChannel_1.notifyQaDacdnEvent)(serviceContainer, eventName || (properties === null || properties === void 0 ? void 0 : properties.en), payload);
+                return [2 /*return*/, Promise.resolve(false)];
+            }
             deferredObject = new PromiseUtil_1.Deferred();
             isGatewayServiceConfigured = Boolean((_a = serviceContainer.getWingifyOptions()) === null || _a === void 0 ? void 0 : _a.gatewayService);
             retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
@@ -18130,6 +19636,1991 @@ function resolvePulsePreSegmentationIdentity(context, pulseVisitorUuid, converte
 
 /***/ }),
 
+/***/ "./lib/utils/QaAccountFlagsUtil.ts":
+/*!*****************************************!*\
+  !*** ./lib/utils/QaAccountFlagsUtil.ts ***!
+  \*****************************************/
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.sendQaAccountFlags = sendQaAccountFlags;
+exports.postCurrentQaAccountFlags = postCurrentQaAccountFlags;
+exports.getQaAccountFlags = getQaAccountFlags;
+exports.buildQaAccountFlags = buildQaAccountFlags;
+/**
+ * Builds the list of flags that the QA panel shows.
+ *
+ * The list includes each flag and its rules, along with holdouts and
+ * mutually exclusive groups (MEG). It is a simpler version of the settings,
+ * arranged so the QA panel can display it.
+ *
+ * While QA mode is on, `sendQaAccountFlags` rebuilds this list from the current
+ * settings whenever the settings change, and sends it to the QA panel as `accountFlags`.
+ * When QA mode is off, the saved list is cleared.
+ */
+var CampaignTypeEnum_1 = __webpack_require__(/*! ../enums/CampaignTypeEnum */ "./lib/enums/CampaignTypeEnum.ts");
+var QaEventEnum_1 = __webpack_require__(/*! ../enums/QaEventEnum */ "./lib/enums/QaEventEnum.ts");
+var DataTypeUtil_1 = __webpack_require__(/*! ./DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
+var FunctionUtil_1 = __webpack_require__(/*! ./FunctionUtil */ "./lib/utils/FunctionUtil.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ./QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
+var DEFAULT_QA_ENV = 'Prod';
+/** The most recent flag list built while QA mode was on. It is sent again when the QA panel finishes loading. */
+var latestQaAccountFlags;
+/**
+ * Builds the flag list from the current settings and sends it to the QA panel.
+ *
+ * This runs after the SDK starts, after settings are updated, after a flag is forced
+ * from the QA panel, and when QA mode is turned on or off.
+ * If QA mode is off, the saved list is cleared and nothing is sent.
+ * If building or sending the list fails, the SDK continues normally.
+ */
+function sendQaAccountFlags(logManager, settings, originalSettings) {
+    var _a;
+    try {
+        if (!logManager || !settings) {
+            return;
+        }
+        // QA mode is off, so clear the saved flag list.
+        if (!((_a = logManager.serviceContainer) === null || _a === void 0 ? void 0 : _a.isQaMode())) {
+            latestQaAccountFlags = undefined;
+            return;
+        }
+        latestQaAccountFlags = buildQaAccountFlags(settings, originalSettings);
+        postQaAccountFlags(latestQaAccountFlags);
+    }
+    catch (_b) {
+        // If the flag list cannot be built or sent, startup and settings updates should still continue.
+    }
+}
+/**
+ * Sends the most recent flag list to the QA panel again.
+ *
+ * This is called when the QA panel has finished loading and can receive messages.
+ * If no flag list has been built yet, nothing is sent.
+ */
+function postCurrentQaAccountFlags() {
+    try {
+        var catalog = getQaAccountFlags();
+        if (!catalog) {
+            return;
+        }
+        postQaAccountFlags(catalog);
+    }
+    catch (_a) {
+        // If the flag list cannot be sent, the QA panel should still open.
+    }
+}
+/** Sends the flag list to the QA panel in an `accountFlags` message. */
+function postQaAccountFlags(catalog) {
+    (0, QaAssistantChannel_1.postQaAssistantMessage)({
+        type: QaEventEnum_1.QaEventEnum.ACCOUNT_FLAGS,
+        timestamp: Date.now(),
+        data: catalog,
+    });
+}
+/**
+ * Returns the most recent flag list.
+ * Returns undefined if QA mode is off or if no list has been built yet.
+ * The QA panel uses the environment value from this list.
+ */
+function getQaAccountFlags() {
+    return latestQaAccountFlags;
+}
+/**
+ * Builds the flag list for the QA panel from the current settings and the original server settings.
+ *
+ * The on or off status of each flag and campaign comes from the original server settings
+ * when it is available. The current settings may already include changes forced from the QA panel.
+ */
+function buildQaAccountFlags(settings, originalSettings) {
+    if (originalSettings === void 0) { originalSettings = {}; }
+    var campaignGroups = settings.getCampaignGroups() || {};
+    // Use the status from the original server settings, so the panel can show whether a flag was on or off before it was forced.
+    var featureStatusById = mapById(originalSettings.features, 'status');
+    var campaignStatusById = mapById(originalSettings.campaigns, 'status');
+    var holdouts = (settings.getHoldouts() || []).map(function (holdout) {
+        var segments = cloneSegments(holdout.getSegments());
+        return {
+            id: holdout.getId(),
+            name: holdout.getName(),
+            traffic: holdout.getPercentTraffic(),
+            isGlobal: holdout.getIsGlobal(),
+            featureIds: holdout.getFeatureIds() || [],
+            hasSegments: hasSegmentRules(segments),
+            segments: segments,
+        };
+    });
+    var flags = (settings.getFeatures() || []).map(function (feature) {
+        var rules = buildFlagRules(feature, campaignGroups, campaignStatusById);
+        var megGroupIds = uniqueNumbers(rules.map(function (rule) { return rule.megGroupId; }).filter(function (id) { return id != null; }));
+        var holdoutIds = holdouts
+            .filter(function (holdout) { return holdout.isGlobal || holdout.featureIds.includes(feature.getId()); })
+            .map(function (holdout) { return holdout.id; });
+        return __assign(__assign({ id: feature.getId(), key: feature.getKey(), name: feature.getName() }, (featureStatusById.has(feature.getId()) ? { status: featureStatusById.get(feature.getId()) } : {})), { type: feature.getType(), variables: uniqueVariables(rules), metrics: (feature.getMetrics() || []).map(function (metric) { return ({
+                id: metric.getId(),
+                type: metric.getType(),
+                identifier: metric.getIdentifier(),
+            }); }), holdoutIds: holdoutIds, megGroupIds: megGroupIds, rules: rules });
+    });
+    var megGroups = buildMegGroups(settings, flags);
+    var payload = {
+        accountId: settings.getAccountId(),
+        env: resolveQaEnv(originalSettings),
+        sdkKey: originalSettings.sdkKey,
+        flagCount: flags.length,
+        holdoutCount: holdouts.length,
+        megGroupCount: megGroups.length,
+        flags: flags,
+        holdouts: holdouts,
+        megGroups: megGroups,
+    };
+    if (originalSettings.lastUpdatedOn != null) {
+        payload.lastUpdatedOn = originalSettings.lastUpdatedOn;
+    }
+    return payload;
+}
+/** Returns the environment from the server settings, or `Prod` if it is missing or empty. */
+function resolveQaEnv(originalSettings) {
+    var env = originalSettings === null || originalSettings === void 0 ? void 0 : originalSettings.env;
+    if (typeof env === 'string' && env.trim()) {
+        return env.trim();
+    }
+    return DEFAULT_QA_ENV;
+}
+/**
+ * Builds one entry for each rule linked to a flag.
+ *
+ * Each entry says whether the rule is a rollout or an experiment, and includes
+ * its traffic, targeting rules, mutually exclusive group, and the variations
+ * that can be forced from the QA panel.
+ */
+function buildFlagRules(feature, campaignGroups, campaignStatusById) {
+    return (feature.getRulesLinkedCampaign() || []).map(function (campaign, index) {
+        var type = campaign.getType();
+        var campaignId = campaign.getId();
+        var segments = cloneSegments(getRuleSegments(campaign, type));
+        var megGroupId = getMegGroupId(campaignGroups, campaignId);
+        return __assign(__assign({ order: index + 1, stage: type === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT ? 'rollout' : 'experiment', type: type, ruleKey: campaign.getRuleKey(), campaignId: campaignId, campaignKey: campaign.getKey(), name: campaign.getName() }, (campaignStatusById.has(campaignId) ? { status: campaignStatusById.get(campaignId) } : {})), { traffic: getRuleTraffic(campaign, type), hasSegments: hasSegmentRules(segments), segments: segments, megGroupId: megGroupId, whitelistingEnabled: !!campaign.getIsForcedVariationEnabled(), variations: (campaign.getVariations() || []).map(mapVariation) });
+    });
+}
+/**
+ * Builds the list of mutually exclusive groups.
+ *
+ * Each group includes the flags and rules that belong to it,
+ * so the QA panel can show which flags are in the same group.
+ */
+function buildMegGroups(settings, flags) {
+    var groups = settings.getGroups() || {};
+    var campaignToRule = [];
+    flags.forEach(function (flag) {
+        flag.rules.forEach(function (rule) {
+            campaignToRule.push({
+                featureKey: flag.key,
+                ruleKey: rule.ruleKey,
+                campaignId: rule.campaignId,
+            });
+        });
+    });
+    return Object.keys(groups).map(function (groupId) {
+        var group = groups[groupId] || {};
+        var campaignIds = (group.campaigns || []).map(function (id) { return Number(id); });
+        var ruleKeys = campaignIds
+            .map(function (campaignId) { return campaignToRule.find(function (entry) { return entry.campaignId === campaignId; }); })
+            .filter(Boolean);
+        return {
+            id: Number(groupId),
+            name: group.name,
+            campaignIds: campaignIds,
+            featureKeys: uniqueStrings(ruleKeys.map(function (entry) { return entry.featureKey; })),
+            ruleKeys: ruleKeys,
+        };
+    });
+}
+/**
+ * Returns the traffic percentage for a rule.
+ *
+ * For rollout and personalize rules, this is the weight of the first variation.
+ * For experiments, this is the traffic set on the campaign.
+ */
+function getRuleTraffic(campaign, type) {
+    var _a, _b;
+    if (type === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT || type === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
+        var weight = (_b = (_a = campaign.getVariations()) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.getWeight();
+        if (weight != null) {
+            return weight;
+        }
+    }
+    return campaign.getTraffic();
+}
+/**
+ * Returns the targeting rules used when this rule is evaluated.
+ *
+ * Rollout and personalize rules use the targeting rules of the first variation.
+ * If those are missing, the campaign's targeting rules are used.
+ * Experiments use the campaign's targeting rules.
+ */
+function getRuleSegments(campaign, type) {
+    var _a, _b;
+    if (type === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT || type === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
+        return ((_b = (_a = campaign.getVariations()) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.getSegments()) || campaign.getSegments() || {};
+    }
+    return campaign.getSegments() || {};
+}
+/** Returns the mutually exclusive group that contains this campaign, or null if it is not in a group. */
+function getMegGroupId(campaignGroups, campaignId) {
+    var groupId = campaignGroups[String(campaignId)];
+    return groupId == null ? null : groupId;
+}
+/** Converts a variation into the details the QA panel shows, including its variables. */
+function mapVariation(variation) {
+    return {
+        id: variation.getId(),
+        name: variation.getKey(),
+        weight: variation.getWeight(),
+        variables: (variation.getVariables() || [])
+            .map(function (variable) { return mapVariable(variable); })
+            .filter(Boolean),
+    };
+}
+/** Converts a variable into its key, type, and value for the QA panel. */
+function mapVariable(variable) {
+    var _a, _b;
+    if (!variable) {
+        return null;
+    }
+    if (typeof variable.getKey === 'function') {
+        var model = variable;
+        return {
+            key: model.getKey(),
+            type: model.getType(),
+            value: model.getValue(),
+        };
+    }
+    var plain = variable;
+    return {
+        key: (_a = plain.key) !== null && _a !== void 0 ? _a : plain.k,
+        type: plain.type,
+        value: (_b = plain.value) !== null && _b !== void 0 ? _b : plain.val,
+    };
+}
+/** Collects the variables from all variations of a flag's rules, and includes each variable key only once. */
+function uniqueVariables(rules) {
+    var byKey = new Map();
+    rules.forEach(function (rule) {
+        rule.variations.forEach(function (variation) {
+            variation.variables.forEach(function (variable) {
+                if ((variable === null || variable === void 0 ? void 0 : variable.key) && !byKey.has(variable.key)) {
+                    byKey.set(variable.key, { key: variable.key, type: variable.type });
+                }
+            });
+        });
+    });
+    return Array.from(byKey.values());
+}
+/** Builds a lookup from each item's id to the value of the given field, such as its status. */
+function mapById(items, field) {
+    var map = new Map();
+    (items || []).forEach(function (item) {
+        if ((item === null || item === void 0 ? void 0 : item.id) != null && item[field] != null) {
+            map.set(item.id, item[field]);
+        }
+    });
+    return map;
+}
+/** Returns a copy of the targeting rules, or an empty object if there are none. */
+function cloneSegments(segments) {
+    return (0, FunctionUtil_1.cloneObject)(segments) || {};
+}
+/** Returns true if there is at least one targeting rule. */
+function hasSegmentRules(segments) {
+    return (0, DataTypeUtil_1.isObject)(segments) && Object.keys(segments).length > 0;
+}
+/** Returns the numbers with duplicate values removed. */
+function uniqueNumbers(values) {
+    return Array.from(new Set(values));
+}
+/** Returns the text values with duplicates removed. */
+function uniqueStrings(values) {
+    return Array.from(new Set(values));
+}
+
+
+/***/ }),
+
+/***/ "./lib/utils/QaAssistantChannel.ts":
+/*!*****************************************!*\
+  !*** ./lib/utils/QaAssistantChannel.ts ***!
+  \*****************************************/
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.getQaAssistantMessage = getQaAssistantMessage;
+exports.getQaAssistantOrigin = getQaAssistantOrigin;
+exports.deliverQaEventToAssistant = deliverQaEventToAssistant;
+exports.clearQaEventBuffer = clearQaEventBuffer;
+exports.notifyQaUserContext = notifyQaUserContext;
+exports.postQaAssistantMessage = postQaAssistantMessage;
+exports.notifyQaDacdnEvent = notifyQaDacdnEvent;
+exports.startQaAssistantBroadcast = startQaAssistantBroadcast;
+/**
+ * Sends messages between the SDK and the QA panel.
+ *
+ * This file does not open the QA panel. It:
+ * 1. Remembers the QA panel window after the panel loads (`startQaAssistantBroadcast`).
+ * 2. Sends SDK logs, user details, and network events to the QA panel.
+ * 3. Saves those messages until the QA panel is ready, up to 1000 messages of each kind.
+ * 4. Reads messages sent from the QA panel (`getQaAssistantMessage`).
+ *
+ * It is used when the QA panel is ready, when getFlag or getFlags runs,
+ * when network events are created, and when flag evaluation logs are written.
+ * Errors while sending to the QA panel are ignored, so QA cannot break getFlag or a network call.
+ */
+var constants_1 = __webpack_require__(/*! ../constants */ "./lib/constants/index.ts");
+var QaEventEnum_1 = __webpack_require__(/*! ../enums/QaEventEnum */ "./lib/enums/QaEventEnum.ts");
+var DataTypeUtil_1 = __webpack_require__(/*! ./DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
+var FunctionUtil_1 = __webpack_require__(/*! ./FunctionUtil */ "./lib/utils/FunctionUtil.ts");
+// Each saved list holds at most 1000 messages, so a long QA session cannot keep using more memory.
+var QA_EVENT_BUFFER_LIMIT = 1000;
+/**
+ * Reads a message sent by the QA panel and returns it with its `type`,
+ * so the SDK can decide what the message asks for.
+ *
+ * The message can contain `type` directly, such as `{ type: "close" }`,
+ * or inside `payload`, such as `{ payload: { type: "close" } }`.
+ * Returns null if `type` is missing.
+ * Before calling this, QaPanelUtil checks that the message came from the QA panel.
+ */
+function getQaAssistantMessage(data) {
+    if (!(0, DataTypeUtil_1.isObject)(data)) {
+        return null;
+    }
+    if (typeof data.type === 'string') {
+        return data;
+    }
+    if ((0, DataTypeUtil_1.isObject)(data.payload) && typeof data.payload.type === 'string') {
+        return data.payload;
+    }
+    return null;
+}
+/** Returns the origin of the QA panel address. Messages are sent only to this origin. */
+function getQaAssistantOrigin() {
+    return new URL(constants_1.Constants.QA_ASSISTANT_URL).origin;
+}
+// Messages saved until the QA panel is ready and calls startQaAssistantBroadcast.
+/** SDK evaluation and log messages waiting for the QA panel. */
+var qaEventBuffer = [];
+/** Network events waiting for the QA panel. */
+var qaDacdnBuffer = [];
+/** User details from each getFlag or getFlags call, waiting for the QA panel. Each call stays as its own entry, so the panel can show every call. */
+var qaUserContextBuffer = [];
+/** The QA panel window used to send messages. This is empty until the QA panel loads. */
+var qaAssistantTarget = null;
+var qaAssistantOrigin = '';
+/** Adds an item to the saved list. If the list is over its limit, the oldest item is removed. */
+function enqueueWithLimit(buffer, item) {
+    buffer.push(item);
+    if (buffer.length > QA_EVENT_BUFFER_LIMIT) {
+        buffer.shift();
+    }
+}
+/** Sends each saved item to the QA panel, then clears the saved list. */
+function flushBuffer(buffer) {
+    var pending = buffer.splice(0, buffer.length);
+    for (var _i = 0, pending_1 = pending; _i < pending_1.length; _i++) {
+        var item = pending_1[_i];
+        postQaAssistantMessage(item);
+    }
+}
+/**
+ * Sends one SDK evaluation or log message to the QA panel as `sdk_events`.
+ *
+ * If the QA panel is not ready, the message is saved in `qaEventBuffer`.
+ * The saved messages are sent together later.
+ * Errors are ignored so getFlag can continue.
+ */
+function deliverQaEventToAssistant(payload) {
+    try {
+        var message = {
+            type: QaEventEnum_1.QaEventEnum.SDK_EVENTS,
+            timestamp: Date.now(),
+            data: [payload],
+        };
+        if (postQaAssistantMessage(message)) {
+            return;
+        }
+        enqueueWithLimit(qaEventBuffer, payload);
+    }
+    catch (_a) {
+        // If the QA message cannot be sent, the SDK call that created it should still continue.
+    }
+}
+/**
+ * Clears the saved messages and forgets the QA panel window.
+ *
+ * This runs when QA mode turns off, and in tests,
+ * so the next QA session does not show old events.
+ */
+function clearQaEventBuffer() {
+    qaEventBuffer.length = 0;
+    qaDacdnBuffer.length = 0;
+    qaUserContextBuffer.length = 0;
+    qaAssistantTarget = null;
+    qaAssistantOrigin = '';
+}
+/**
+ * Sends details of the user from a getFlag or getFlags call to the QA panel.
+ *
+ * Nothing is sent when QA mode is off. If the QA panel is not ready,
+ * each call is saved separately, so the panel can show every evaluation.
+ */
+function notifyQaUserContext(serviceContainer, context, meta) {
+    var _a;
+    try {
+        if (!((_a = serviceContainer === null || serviceContainer === void 0 ? void 0 : serviceContainer.isQaMode) === null || _a === void 0 ? void 0 : _a.call(serviceContainer)) || !context || !(meta === null || meta === void 0 ? void 0 : meta.api)) {
+            return;
+        }
+        var message = {
+            type: QaEventEnum_1.QaEventEnum.USER_CONTEXT,
+            timestamp: Date.now(),
+            data: buildQaUserContextData(context, meta),
+        };
+        if (postQaAssistantMessage(message)) {
+            return;
+        }
+        enqueueWithLimit(qaUserContextBuffer, message);
+    }
+    catch (_b) {
+        // If the user details cannot be sent, the getFlag or getFlags call should still continue.
+    }
+}
+/**
+ * Copies the user details that the QA panel needs, such as id, uuid, and custom variables.
+ * Optional fields that are empty are left out, so the message stays small.
+ */
+function buildQaUserContextData(context, meta) {
+    var _a, _b, _c;
+    var wingify = context.getVwo();
+    var data = {
+        api: meta.api,
+        featureKey: meta.featureKey,
+        featureKeys: (_a = meta.featureKeys) === null || _a === void 0 ? void 0 : _a.slice(),
+        id: context.getId(),
+        uuid: context.getUuid(),
+        sessionId: context.getSessionId(),
+        userAgent: context.getUserAgent(),
+        ipAddress: context.getIpAddress(),
+        customVariables: context.getCustomVariables(),
+        variationTargetingVariables: context.getVariationTargetingVariables(),
+        postSegmentationVariables: context.getPostSegmentationVariables(),
+        bucketingSeed: context.getBucketingSeed(),
+        platformVariables: context.getPlatformVariables(),
+        isDevMode: context.getIsDevMode(),
+        _wingify: {
+            location: (_b = wingify === null || wingify === void 0 ? void 0 : wingify.getLocation) === null || _b === void 0 ? void 0 : _b.call(wingify),
+            userAgent: (_c = wingify === null || wingify === void 0 ? void 0 : wingify.getUaInfo) === null || _c === void 0 ? void 0 : _c.call(wingify),
+        },
+    };
+    // Fields that hold objects or lists are left out when they have no entries.
+    var collectionFields = [
+        'featureKeys',
+        'customVariables',
+        'variationTargetingVariables',
+        'postSegmentationVariables',
+        'platformVariables',
+    ];
+    for (var _i = 0, _d = Object.keys(data); _i < _d.length; _i++) {
+        var key = _d[_i];
+        if (key === 'api' || key === '_wingify') {
+            continue;
+        }
+        var value = data[key];
+        if (key === 'id') {
+            // An id of 0 is still a valid user id, so it is kept.
+            if (value === undefined || value === null || value === '') {
+                delete data[key];
+            }
+        }
+        else if (collectionFields.includes(key)) {
+            if (!value || Object.keys(value).length === 0) {
+                delete data[key];
+            }
+        }
+        else if (!value) {
+            delete data[key];
+        }
+    }
+    for (var _e = 0, _f = ['location', 'userAgent']; _e < _f.length; _e++) {
+        var key = _f[_e];
+        var value = data._wingify[key];
+        if (!value || Object.keys(value).length === 0) {
+            delete data._wingify[key];
+        }
+    }
+    if (Object.keys(data._wingify).length === 0) {
+        delete data._wingify;
+    }
+    try {
+        return (0, FunctionUtil_1.cloneObject)(data);
+    }
+    catch (_g) {
+        return data;
+    }
+}
+/**
+ * Sends one message to the QA panel.
+ *
+ * Returns false when the QA panel is not ready yet, so the caller can save the message.
+ * Returns false if sending fails.
+ */
+function postQaAssistantMessage(data) {
+    try {
+        if (!qaAssistantTarget || typeof qaAssistantTarget.postMessage !== 'function' || !qaAssistantOrigin) {
+            return false;
+        }
+        qaAssistantTarget.postMessage(data, qaAssistantOrigin);
+        return true;
+    }
+    catch (_a) {
+        return false;
+    }
+}
+/**
+ * Shows an outgoing network event in the QA panel as `network_events`.
+ *
+ * During QA mode, the network request itself is not sent to DaCDN.
+ * This function only shows the event in the QA panel.
+ * Nothing is sent when QA mode is off.
+ */
+function notifyQaDacdnEvent(serviceContainer, name, payload) {
+    var _a;
+    try {
+        // Send the event only while QA mode is on.
+        if (!((_a = serviceContainer === null || serviceContainer === void 0 ? void 0 : serviceContainer.isQaMode) === null || _a === void 0 ? void 0 : _a.call(serviceContainer))) {
+            return;
+        }
+        var item = buildQaDacdnEvent(name, payload);
+        if (!item) {
+            return;
+        }
+        if (postQaAssistantMessage(item)) {
+            return;
+        }
+        enqueueWithLimit(qaDacdnBuffer, item);
+    }
+    catch (_b) {
+        // If the network event cannot be shown in the QA panel, the network call should still continue.
+    }
+}
+/**
+ * Runs when the QA panel reports that it is ready.
+ *
+ * Saves the QA panel window, then sends the SDK logs, network events,
+ * and user details that were saved while the QA panel was loading.
+ */
+function startQaAssistantBroadcast(frame) {
+    try {
+        var origin_1 = getQaAssistantOrigin();
+        var source = frame === null || frame === void 0 ? void 0 : frame.contentWindow;
+        if (!source || typeof source.postMessage !== 'function') {
+            return;
+        }
+        qaAssistantTarget = source;
+        qaAssistantOrigin = origin_1;
+        flushQaSdkEventBuffer();
+        flushBuffer(qaDacdnBuffer);
+        flushBuffer(qaUserContextBuffer);
+    }
+    catch (_a) {
+        // If sending to the QA panel cannot start, the QA panel should still open.
+    }
+}
+/**
+ * Builds one network event for the QA panel, with its name, time, and a copy of its data.
+ * Returns null if the event has no name, because the QA panel cannot show an event without a name.
+ */
+function buildQaDacdnEvent(name, payload) {
+    var _a, _b, _c, _d;
+    var cloned = cloneQaDacdnPayload(payload);
+    var eventName = typeof ((_b = (_a = cloned.d) === null || _a === void 0 ? void 0 : _a.event) === null || _b === void 0 ? void 0 : _b.name) === 'string' && cloned.d.event.name ? cloned.d.event.name : name;
+    if (typeof eventName !== 'string' || !eventName) {
+        return null;
+    }
+    var time = typeof ((_d = (_c = cloned.d) === null || _c === void 0 ? void 0 : _c.event) === null || _d === void 0 ? void 0 : _d.time) === 'number' ? cloned.d.event.time : Date.now();
+    return {
+        type: QaEventEnum_1.QaEventEnum.NETWORK_EVENTS,
+        name: eventName,
+        time: time,
+        payload: cloned,
+    };
+}
+/** Makes a copy of the event data, so later changes to the original data do not change what was sent. */
+function cloneQaDacdnPayload(payload) {
+    try {
+        if (!(0, DataTypeUtil_1.isObject)(payload)) {
+            return {};
+        }
+        return (0, FunctionUtil_1.cloneObject)(payload) || {};
+    }
+    catch (_a) {
+        return {};
+    }
+}
+/**
+ * Sends all saved SDK logs to the QA panel together in one `sdk_events` message,
+ * then clears the saved list. The message's `data` is a list of those logs.
+ * Saved network events and user details are sent one at a time.
+ */
+function flushQaSdkEventBuffer() {
+    if (!qaEventBuffer.length) {
+        return;
+    }
+    postQaAssistantMessage({
+        type: QaEventEnum_1.QaEventEnum.SDK_EVENTS,
+        timestamp: Date.now(),
+        data: qaEventBuffer.slice(),
+    });
+    qaEventBuffer.length = 0;
+}
+
+
+/***/ }),
+
+/***/ "./lib/utils/QaPanelUtil.ts":
+/*!**********************************!*\
+  !*** ./lib/utils/QaPanelUtil.ts ***!
+  \**********************************/
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.isQaAssistantQueryEnabled = isQaAssistantQueryEnabled;
+exports.installQaPanelShortcut = installQaPanelShortcut;
+/**
+ * Browser-only glue for the Feature Management QA assistant.
+ *
+ * This file does NOT draw the panel. It:
+ * 1. Loads `host-ui.js` from the QA assistant origin (see Constants.QA_HOST_UI_URL).
+ * 2. Wires keyboard shortcut (Ctrl+Shift+F+M) and URL flag `wingify_fme_qa_assistant=true`.
+ * 3. Talks to the QA iframe via postMessage (close, minimize, force flag settings).
+ * 4. Clears cached getFlag storage and toggles `qaClient.setQaMode` on the SDK.
+ * 5. Reloads the page on first open and on close so qaMode and polling stay in sync.
+ *
+ * Called from WingifyClient after init (`installQaPanelShortcut`).
+ * `isQaAssistantQueryEnabled` is also used earlier in WingifyBuilder so polling
+ * does not start while the URL says QA is on.
+ */
+var constants_1 = __webpack_require__(/*! ../constants */ "./lib/constants/index.ts");
+var BrowserReloadUtil_1 = __webpack_require__(/*! ./BrowserReloadUtil */ "./lib/utils/BrowserReloadUtil.ts");
+var QaAccountFlagsUtil_1 = __webpack_require__(/*! ./QaAccountFlagsUtil */ "./lib/utils/QaAccountFlagsUtil.ts");
+var QaAssistantChannel_1 = __webpack_require__(/*! ./QaAssistantChannel */ "./lib/utils/QaAssistantChannel.ts");
+var QaSettingsOverrideUtil_1 = __webpack_require__(/*! ./QaSettingsOverrideUtil */ "./lib/utils/QaSettingsOverrideUtil.ts");
+// Message `type` values sent from the QA iframe to this host page.
+var QA_CLOSE_TYPE = 'close';
+var QA_MINIMIZE_TYPE = 'minimize';
+// URL query name: ?wingify_fme_qa_assistant=true means "QA session active after reload".
+var QA_ASSISTANT_QUERY = 'wingify_fme_qa_assistant';
+// DOM id on the <script> tag that loads the external host UI bundle.
+var QA_HOST_UI_SCRIPT_ID = 'wingify-fme-qa-host-ui';
+// If this element exists, VWO Web Testing QA is on the page — we must not open FME QA at the same time.
+var WEB_QA_CONTAINER_ID = 'wingify-qaa-container';
+var WEB_QA_ENABLED_ALERT = 'Only one QA Assistant can be open at a time. Close the Web Experimentation QA Assistant to open the Feature Management QA Assistant.';
+// --- Module state (one host page, one QA session) ---
+var shortcutInstalled = false;
+/** WingifyClient (or test double) — used for setQaMode and reading accountId/sdkKey for storage keys. */
+var qaClient = null;
+/**
+ * The QA assistant iframe element. We only accept postMessage from this frame's contentWindow,
+ * not from every window that shares the QA origin.
+ */
+var qaAssistantFrame = null;
+/** Tracks which physical keys are down so we can detect F+M or Q+A chords (order of keydown does not matter). */
+var pressedKeys = new Set();
+/** After a chord fires once, ignore key repeat until the chord is fully released. */
+var chordHeld = false;
+/** Shared promise so multiple open/toggle calls do not inject host-ui.js twice. */
+var hostUiLoadPromise = null;
+/** Appends `?timestamp=<ms>` (or `&timestamp=`) so QA assets bypass cache on each load. */
+function withQaUrlTimestamp(url) {
+    var separator = url.includes('?') ? '&' : '?';
+    return "".concat(url).concat(separator, "timestamp=").concat(Date.now());
+}
+/**
+ * Whether the current page URL requests QA mode (`wingify_fme_qa_assistant=true`).
+ *
+ * Used before the panel exists: WingifyBuilder / WingifyClient turn on qaMode from this flag
+ * so settings polling stays off on load. Returns false on Node (no window).
+ */
+function isQaAssistantQueryEnabled() {
+    var _a;
+    try {
+        if (typeof window === 'undefined') {
+            return false;
+        }
+        return ((_a = new URLSearchParams(window.location.search).get(QA_ASSISTANT_QUERY)) === null || _a === void 0 ? void 0 : _a.toLowerCase()) === 'true';
+    }
+    catch (_b) {
+        return false;
+    }
+}
+/**
+ * Entry point from WingifyClient: attach listeners and open the panel if the URL asks for it.
+ *
+ * - Saves `client` for setQaMode and settings override handling.
+ * - Registers shortcut, popstate, and iframe message listeners (once).
+ * - Exposes `window.__WINGIFY_FME_QA_HOST__` for the injected UI.
+ * - Calls `applyQaAssistantQuery()` so bookmarked `?wingify_fme_qa_assistant=true` opens QA on load.
+ *
+ * No-op when `window` / `document` are missing (server-side SDK).
+ */
+function installQaPanelShortcut(client) {
+    if (client) {
+        qaClient = client;
+    }
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    exposeQaHostBridge();
+    if (!shortcutInstalled) {
+        try {
+            window.addEventListener('keydown', onQaShortcut, true);
+            window.addEventListener('keyup', onQaShortcutKeyup, true);
+            window.addEventListener('blur', resetQaChord);
+            window.addEventListener('popstate', applyQaAssistantQuery);
+            window.addEventListener('message', onQaAssistantMessage);
+            shortcutInstalled = true;
+        }
+        catch (_a) {
+            return;
+        }
+    }
+    try {
+        applyQaAssistantQuery();
+    }
+    catch (_b) {
+        // URL open failed; listeners above remain active.
+    }
+}
+/**
+ * Publishes the host bridge object that host-ui.js reads when it mounts the panel/iframe.
+ *
+ * Flow when the iframe finishes loading:
+ * - Remember `frame` for postMessage verification.
+ * - `startQaAssistantBroadcast`: flush buffered SDK/network events into the iframe.
+ * - `postCurrentQaAccountFlags`: send the flag catalog built while qaMode was on.
+ */
+function exposeQaHostBridge() {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    window.__WINGIFY_FME_QA_HOST__ = {
+        getAssistantUrl: function () { return withQaUrlTimestamp(constants_1.Constants.QA_ASSISTANT_URL); },
+        getEnv: function () { var _a; return ((_a = (0, QaAccountFlagsUtil_1.getQaAccountFlags)()) === null || _a === void 0 ? void 0 : _a.env) || 'Prod'; },
+        onFrameReady: function (frame) {
+            qaAssistantFrame = frame;
+            try {
+                (0, QaAssistantChannel_1.startQaAssistantBroadcast)(frame);
+                (0, QaAccountFlagsUtil_1.postCurrentQaAccountFlags)();
+            }
+            catch (_a) {
+                // Panel should still render even if the first data push fails.
+            }
+        },
+        clearAssistantFrame: function () {
+            qaAssistantFrame = null;
+        },
+    };
+}
+/** Returns host-ui API if the script already ran; otherwise null. */
+function getInstalledQaHostUi() {
+    try {
+        return typeof window !== 'undefined' ? window.__WINGIFY_FME_QA_UI__ || null : null;
+    }
+    catch (_a) {
+        return null;
+    }
+}
+/**
+ * Ensures host-ui.js is on the page and `__WINGIFY_FME_QA_UI__` exists.
+ *
+ * - If UI already installed (preload/tests), resolves immediately.
+ * - Otherwise appends one async <script src={QA_HOST_UI_URL}>.
+ * - Reuses the same in-flight promise for concurrent callers.
+ * - On load error, removes the script tag and resolves null so the caller can turn qaMode off.
+ */
+function ensureQaHostUi() {
+    var installed = getInstalledQaHostUi();
+    if (installed) {
+        return Promise.resolve(installed);
+    }
+    if (hostUiLoadPromise) {
+        return hostUiLoadPromise;
+    }
+    hostUiLoadPromise = new Promise(function (resolve) {
+        try {
+            if (typeof document === 'undefined') {
+                resolve(null);
+                return;
+            }
+            var existingScript = document.getElementById(QA_HOST_UI_SCRIPT_ID);
+            if (existingScript) {
+                var already = getInstalledQaHostUi();
+                if (already) {
+                    resolve(already);
+                    return;
+                }
+                // Script tag present but UI never registered — likely a failed load; remove and try again.
+                try {
+                    existingScript.remove();
+                }
+                catch (_a) {
+                    hostUiLoadPromise = null;
+                    resolve(null);
+                    return;
+                }
+            }
+            var script_1 = document.createElement('script');
+            script_1.id = QA_HOST_UI_SCRIPT_ID;
+            script_1.async = true;
+            script_1.src = withQaUrlTimestamp(constants_1.Constants.QA_HOST_UI_URL);
+            script_1.onload = function () {
+                resolve(getInstalledQaHostUi());
+            };
+            script_1.onerror = function () {
+                try {
+                    script_1.remove();
+                }
+                catch (_a) {
+                    // Ignore remove errors; still resolve null below.
+                }
+                hostUiLoadPromise = null;
+                resolve(null);
+            };
+            var parent_1 = document.head || document.documentElement || document.body;
+            if (!parent_1) {
+                hostUiLoadPromise = null;
+                resolve(null);
+                return;
+            }
+            parent_1.appendChild(script_1);
+        }
+        catch (_b) {
+            hostUiLoadPromise = null;
+            resolve(null);
+        }
+    });
+    return hostUiLoadPromise;
+}
+/**
+ * Run `run(ui)` when host UI is ready. If UI is already on the page, runs synchronously.
+ * If script load fails, calls `onMissing` (e.g. revert qaMode).
+ */
+function withQaHostUi(run, onMissing) {
+    var installed = getInstalledQaHostUi();
+    if (installed) {
+        run(installed);
+        return;
+    }
+    void ensureQaHostUi()
+        .then(function (ui) {
+        if (ui) {
+            run(ui);
+            return;
+        }
+        onMissing === null || onMissing === void 0 ? void 0 : onMissing();
+    })
+        .catch(function () {
+        onMissing === null || onMissing === void 0 ? void 0 : onMissing();
+    });
+}
+/**
+ * Validates an incoming `message` event from the QA iframe.
+ *
+ * Rejects unless:
+ * 1. `event.origin` matches the QA assistant URL origin, and
+ * 2. `event.source` is exactly our saved iframe's contentWindow.
+ *
+ * Then parses `event.data` into a `{ type, ... }` object via QaAssistantChannel.
+ */
+function getTrustedQaMessage(event) {
+    try {
+        if ((event === null || event === void 0 ? void 0 : event.origin) !== (0, QaAssistantChannel_1.getQaAssistantOrigin)()) {
+            return null;
+        }
+        var expectedSource = qaAssistantFrame === null || qaAssistantFrame === void 0 ? void 0 : qaAssistantFrame.contentWindow;
+        if (!expectedSource || event.source !== expectedSource) {
+            return null;
+        }
+        return (0, QaAssistantChannel_1.getQaAssistantMessage)(event.data);
+    }
+    catch (_a) {
+        return null;
+    }
+}
+/** Routes trusted iframe messages to close, minimize, or settings override handlers. */
+function onQaAssistantMessage(event) {
+    try {
+        var message = getTrustedQaMessage(event);
+        if (!message) {
+            return;
+        }
+        switch (message.type) {
+            case QA_CLOSE_TYPE:
+                closeQaPanel();
+                return;
+            case QA_MINIMIZE_TYPE:
+                minimizeQaPanel();
+                return;
+            case QaSettingsOverrideUtil_1.QA_UPDATE_SETTINGS_TYPE:
+            case QaSettingsOverrideUtil_1.QA_RESET_SETTINGS_TYPE:
+                (0, QaSettingsOverrideUtil_1.handleQaUpdateSettingsMessage)(message, qaClient);
+                return;
+            default:
+                return;
+        }
+    }
+    catch (_a) {
+        // Malformed messages from the iframe must not break the host app.
+    }
+}
+/**
+ * Keyboard handler (capture phase) for QA shortcuts.
+ *
+ * FME QA: Ctrl+Shift+F+M → toggle FME panel (preventDefault so the browser does not handle F/M).
+ * Web QA: Ctrl/Cmd+Shift+Q+A → if FME QA is on, close it (do not preventDefault — Web QA needs Q+A).
+ */
+function onQaShortcut(event) {
+    pressedKeys.add(event.code);
+    if (event.repeat || chordHeld) {
+        return;
+    }
+    if (isFmeQaShortcut(event)) {
+        chordHeld = true;
+        event.preventDefault();
+        event.stopPropagation();
+        toggleQaPanel();
+        return;
+    }
+    if (isWebQaShortcut(event)) {
+        chordHeld = true;
+        closeFmeQaIfEnabled();
+    }
+}
+/** Drop released keys; allow the next chord once F+M or Q+A is no longer held. */
+function onQaShortcutKeyup(event) {
+    pressedKeys.delete(event.code);
+    if (!isFmeQaShortcut(event) && !isWebQaShortcut(event)) {
+        chordHeld = false;
+    }
+}
+/** User switched tabs/windows — forget partial chords. */
+function resetQaChord() {
+    pressedKeys.clear();
+    chordHeld = false;
+}
+/** Feature Management QA chord: F and M held together with Ctrl+Shift (not Cmd/Alt). */
+function isFmeQaShortcut(event) {
+    return (pressedKeys.has('KeyF') &&
+        pressedKeys.has('KeyM') &&
+        event.shiftKey &&
+        event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey);
+}
+/** Web Testing QA chord: Q and A with Shift and Ctrl or Cmd. */
+function isWebQaShortcut(event) {
+    return (pressedKeys.has('KeyQ') &&
+        pressedKeys.has('KeyA') &&
+        event.shiftKey &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey);
+}
+function isWebQaAssistantEnabled() {
+    try {
+        return typeof document !== 'undefined' && !!document.getElementById(WEB_QA_CONTAINER_ID);
+    }
+    catch (_a) {
+        return false;
+    }
+}
+/** True if FME QA is requested by URL or the host UI reports open/minimized/mounted. */
+function isFmeQaEnabled() {
+    try {
+        if (isQaAssistantQueryEnabled()) {
+            return true;
+        }
+        var ui = getInstalledQaHostUi();
+        return Boolean((ui === null || ui === void 0 ? void 0 : ui.isOpen()) || (ui === null || ui === void 0 ? void 0 : ui.isMinimized()) || (ui === null || ui === void 0 ? void 0 : ui.hasPanel()));
+    }
+    catch (_a) {
+        return false;
+    }
+}
+function alertWebQaEnabled() {
+    try {
+        window.alert(WEB_QA_ENABLED_ALERT);
+    }
+    catch (_a) {
+        // Ignore if alert is blocked.
+    }
+}
+/** Web QA shortcut while FME QA is active → run the same close path as the panel close button. */
+function closeFmeQaIfEnabled() {
+    if (!isFmeQaEnabled()) {
+        return;
+    }
+    closeQaPanel();
+}
+/**
+ * Sync panel open/close with the URL query (also run on browser back/forward via popstate).
+ *
+ * `true` → open panel (skipped if Web QA container is on the page).
+ * `false` → full close flow (storage clear + reload without query).
+ */
+function applyQaAssistantQuery() {
+    var _a;
+    var value = (_a = new URLSearchParams(window.location.search).get(QA_ASSISTANT_QUERY)) === null || _a === void 0 ? void 0 : _a.toLowerCase();
+    if (value === 'true') {
+        if (isWebQaAssistantEnabled()) {
+            return;
+        }
+        openQaPanel();
+    }
+    else if (value === 'false') {
+        closeQaPanel();
+    }
+}
+/**
+ * Ctrl+Shift+F+M toggle logic:
+ *
+ * - Panel open → close (clear storage, drop URL flag, reload).
+ * - Panel minimized → expand only (no reload).
+ * - Panel not built yet → set URL flag, open, reload so the next page load enables qaMode
+ *   in WingifyBuilder before polling starts, and sticky getFlag cache is cleared on first open.
+ *
+ * Blocked with alert if Web Testing QA is already on the page.
+ */
+function toggleQaPanel() {
+    var installed = getInstalledQaHostUi();
+    if (installed === null || installed === void 0 ? void 0 : installed.isOpen()) {
+        closeQaPanel();
+        return;
+    }
+    if (isWebQaAssistantEnabled()) {
+        alertWebQaEnabled();
+        return;
+    }
+    withQaHostUi(function (ui) {
+        if (ui.isOpen()) {
+            closeQaPanel();
+            return;
+        }
+        if (ui.isMinimized()) {
+            expandQaPanel();
+            return;
+        }
+        setQaAssistantQuery(true);
+        openQaPanel();
+        (0, BrowserReloadUtil_1.reloadHostPage)();
+    });
+}
+/**
+ * Fallback when close triggers reload but the user cancels navigation (beforeunload).
+ *
+ * closeQaPanel does not call setQaMode(false) before reload (avoids racing in-flight getFlag).
+ * If reload never happens, turn qaMode off after 250ms so polling and network are not stuck off.
+ * Timer is cleared on pagehide when reload succeeds.
+ */
+var qaCloseReloadWatchTimer = null;
+function watchQaCloseReload() {
+    var _a;
+    try {
+        if (qaCloseReloadWatchTimer != null) {
+            window.clearTimeout(qaCloseReloadWatchTimer);
+            qaCloseReloadWatchTimer = null;
+        }
+        var onPageHide = function () {
+            if (qaCloseReloadWatchTimer != null) {
+                window.clearTimeout(qaCloseReloadWatchTimer);
+                qaCloseReloadWatchTimer = null;
+            }
+        };
+        window.addEventListener('pagehide', onPageHide, { once: true });
+        qaCloseReloadWatchTimer = window.setTimeout(function () {
+            var _a;
+            qaCloseReloadWatchTimer = null;
+            (_a = qaClient === null || qaClient === void 0 ? void 0 : qaClient.setQaMode) === null || _a === void 0 ? void 0 : _a.call(qaClient, false);
+        }, 250);
+    }
+    catch (_b) {
+        (_a = qaClient === null || qaClient === void 0 ? void 0 : qaClient.setQaMode) === null || _a === void 0 ? void 0 : _a.call(qaClient, false);
+    }
+}
+/**
+ * localStorage/sessionStorage keys where the SDK stores per-user getFlag decisions.
+ * Default key shape matches BrowserStorageConnector: fme_{accountId}_{base64(sdkKey)}.
+ */
+function getQaDecisionStorageKeys() {
+    var _a, _b, _c, _d, _e, _f;
+    var keys = [];
+    var options = qaClient === null || qaClient === void 0 ? void 0 : qaClient.options;
+    var accountId = (_a = options === null || options === void 0 ? void 0 : options.accountId) !== null && _a !== void 0 ? _a : (_b = qaClient === null || qaClient === void 0 ? void 0 : qaClient.originalSettings) === null || _b === void 0 ? void 0 : _b.accountId;
+    var sdkKey = options === null || options === void 0 ? void 0 : options.sdkKey;
+    if (accountId != null && sdkKey) {
+        try {
+            keys.push("".concat(constants_1.Constants.PRODUCT_NAME, "_").concat(accountId, "_").concat(btoa(String(sdkKey))));
+        }
+        catch (_g) {
+            // Invalid sdkKey for btoa — skip default key only.
+        }
+    }
+    var customKey = (_e = (_d = (_c = options === null || options === void 0 ? void 0 : options.browserConfig) === null || _c === void 0 ? void 0 : _c.clientStorage) === null || _d === void 0 ? void 0 : _d.key) !== null && _e !== void 0 ? _e : (_f = options === null || options === void 0 ? void 0 : options.clientStorage) === null || _f === void 0 ? void 0 : _f.key;
+    if (customKey) {
+        keys.push(customKey);
+    }
+    return keys;
+}
+function removeBrowserStorageItem(key) {
+    if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(key);
+    }
+    if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(key);
+    }
+}
+/**
+ * Remove cached getFlag decisions so QA re-runs the full evaluation pipeline.
+ *
+ * - Always clears decision keys from getQaDecisionStorageKeys().
+ * - Also clears QA force override key unless `preserveOverride` is true (first open / reload
+ *   while keeping a forced flag from localStorage).
+ * - Does not delete settings cache (vwo_fme_settings) or unrelated app keys.
+ */
+function clearQaLocalStorage(preserveOverride) {
+    if (preserveOverride === void 0) { preserveOverride = false; }
+    try {
+        var keys = __spreadArray([], getQaDecisionStorageKeys(), true);
+        if (!preserveOverride) {
+            keys.push(constants_1.Constants.QA_SETTINGS_OVERRIDE_STORAGE_KEY);
+        }
+        for (var _i = 0, keys_1 = keys; _i < keys_1.length; _i++) {
+            var key = keys_1[_i];
+            removeBrowserStorageItem(key);
+        }
+    }
+    catch (_a) {
+        // Storage APIs can throw in private mode; open/close must still proceed.
+    }
+}
+function minimizeQaPanel() {
+    withQaHostUi(function (ui) {
+        ui.minimize();
+    });
+}
+function expandQaPanel() {
+    withQaHostUi(function (ui) {
+        setQaAssistantQuery(true);
+        ui.expand();
+    });
+}
+/**
+ * User closed QA: hide UI, drop URL flag, wipe decision + override storage, reload.
+ *
+ * WingifyClient.setQaMode(false) runs after reload (or via watchQaCloseReload if reload is blocked),
+ * not here — calling it before reload could restore server settings while getFlag is still running.
+ */
+function closeQaPanel() {
+    var ui = getInstalledQaHostUi();
+    if (ui) {
+        ui.closeVisual();
+    }
+    else {
+        qaAssistantFrame = null;
+    }
+    setQaAssistantQuery(false);
+    clearQaLocalStorage();
+    watchQaCloseReload();
+    (0, BrowserReloadUtil_1.reloadHostPage)();
+}
+/** Update `?wingify_fme_qa_assistant=` in the address bar without navigating (history.replaceState). */
+function setQaAssistantQuery(open) {
+    try {
+        var url = new URL(window.location.href);
+        if (open) {
+            url.searchParams.set(QA_ASSISTANT_QUERY, 'true');
+        }
+        else {
+            url.searchParams.delete(QA_ASSISTANT_QUERY);
+        }
+        if (url.href !== window.location.href) {
+            window.history.replaceState(window.history.state, '', url.toString());
+        }
+    }
+    catch (_a) {
+        // Invalid base URL — skip silently.
+    }
+}
+/**
+ * Show the QA panel (load host UI if needed).
+ *
+ * First time (`!ui.hasPanel()`):
+ * - Clear sticky getFlag cache but keep saved force override (`preserveOverride`).
+ * - `setQaMode(true)` on the client → stop polling, mirror network to panel, skip storage in getFlag.
+ *
+ * Repeat calls (e.g. after minimize): only `ui.open()` — qaMode already on.
+ *
+ * If host-ui.js fails to load but the URL flag is set, call `setQaMode(false)` so the SDK is not
+ * left with polling off and no panel (Builder may have turned qaMode on from the URL alone).
+ */
+function openQaPanel() {
+    withQaHostUi(function (ui) {
+        var _a;
+        if (!ui.hasPanel()) {
+            clearQaLocalStorage(true);
+            (_a = qaClient === null || qaClient === void 0 ? void 0 : qaClient.setQaMode) === null || _a === void 0 ? void 0 : _a.call(qaClient, true);
+        }
+        setQaAssistantQuery(true);
+        ui.open();
+    }, function () {
+        var _a;
+        if (isQaAssistantQueryEnabled()) {
+            (_a = qaClient === null || qaClient === void 0 ? void 0 : qaClient.setQaMode) === null || _a === void 0 ? void 0 : _a.call(qaClient, false);
+        }
+    });
+}
+
+
+/***/ }),
+
+/***/ "./lib/utils/QaSettingsOverrideUtil.ts":
+/*!*********************************************!*\
+  !*** ./lib/utils/QaSettingsOverrideUtil.ts ***!
+  \*********************************************/
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+/**
+ * Copyright 2024-2026 Wingify Software Pvt. Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
+var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.QA_SETTINGS_UPDATED_EVENT = exports.QA_RESET_SETTINGS_TYPE = exports.QA_UPDATE_SETTINGS_TYPE = void 0;
+exports.getLastQaOverride = getLastQaOverride;
+exports.isQaOverriddenFeature = isQaOverriddenFeature;
+exports.shouldSkipQaStoredDecision = shouldSkipQaStoredDecision;
+exports.consumeQaStoredDecisionSkip = consumeQaStoredDecisionSkip;
+exports.clearQaSettingsOverride = clearQaSettingsOverride;
+exports.deactivateQaSettingsOverride = deactivateQaSettingsOverride;
+exports.discardFailedQaOverride = discardFailedQaOverride;
+exports.applyQaSettingsOverride = applyQaSettingsOverride;
+exports.handleQaUpdateSettingsMessage = handleQaUpdateSettingsMessage;
+exports.notifyQaHostSettingsUpdated = notifyQaHostSettingsUpdated;
+/**
+ * QA "force flag" engine.
+ *
+ * When the panel says "turn this flag on / give this variation", this file:
+ * 1. Copies server settings (`originalSettings`) — never edits the real server object.
+ * 2. Mutates the copy: flag ON/OFF, 100% traffic, whitelist one user, drop MEG/holdout blockers.
+ * 3. Asks the client to apply that copy (`applyQaMutatedSettings`) without replacing originalSettings.
+ * 4. Saves the force payload in localStorage so it survives the page reload after a force.
+ * 5. Marks forced feature keys so getFlag skips stored decisions and does not write QA results
+ *    over the user's real stored variation.
+ *
+ * QaPanelUtil only forwards trusted iframe messages here (`handleQaUpdateSettingsMessage`).
+ * WingifyClient.setQaMode(true) re-applies `getLastQaOverride()` after reload.
+ */
+var constants_1 = __webpack_require__(/*! ../constants */ "./lib/constants/index.ts");
+var CampaignTypeEnum_1 = __webpack_require__(/*! ../enums/CampaignTypeEnum */ "./lib/enums/CampaignTypeEnum.ts");
+var BrowserReloadUtil_1 = __webpack_require__(/*! ./BrowserReloadUtil */ "./lib/utils/BrowserReloadUtil.ts");
+var DataTypeUtil_1 = __webpack_require__(/*! ./DataTypeUtil */ "./lib/utils/DataTypeUtil.ts");
+var FunctionUtil_1 = __webpack_require__(/*! ./FunctionUtil */ "./lib/utils/FunctionUtil.ts");
+var UuidUtil_1 = __webpack_require__(/*! ./UuidUtil */ "./lib/utils/UuidUtil.ts");
+// Iframe message types: force flags, or put server settings back.
+exports.QA_UPDATE_SETTINGS_TYPE = 'updateSettings';
+exports.QA_RESET_SETTINGS_TYPE = 'reset';
+// Fired on the host page after a successful force or reset (host app can listen).
+exports.QA_SETTINGS_UPDATED_EVENT = 'wingify-qa-settings-updated';
+// --- In-memory force state (also mirrored to localStorage) ---
+/** Feature keys currently forced by the QA panel. getFlag skips storage writes for these. */
+var overriddenFeatureKeys = new Set();
+/**
+ * Feature keys that should ignore stored decisions once.
+ * Used after reset/close so a QA-era cached variation cannot win on the next getFlag.
+ */
+var ignoreStoredDecisionKeys = new Set();
+/** Last force request from the panel. Re-read from localStorage after reload. */
+var lastQaOverride;
+/**
+ * Last force payload: memory first, then localStorage.
+ * WingifyClient uses this on setQaMode(true) and on webhook/poll settings updates.
+ */
+function getLastQaOverride() {
+    if (!lastQaOverride) {
+        lastQaOverride = readStoredQaOverride();
+    }
+    return lastQaOverride;
+}
+/**
+ * True while this feature is forced. GetFlag uses this to skip writing the
+ * preview decision into the user's real storage.
+ */
+function isQaOverriddenFeature(featureKey) {
+    return !!featureKey && overriddenFeatureKeys.has(featureKey);
+}
+/**
+ * True when getFlag must ignore the stored decision for this feature.
+ *
+ * Two cases:
+ * - Live force is on for this key, or
+ * - One-shot skip after reset/close (`ignoreStoredDecisionKeys`).
+ *
+ * While the panel is open, GetFlag also skips storage because `isQaMode()` is true.
+ */
+function shouldSkipQaStoredDecision(featureKey) {
+    return !!featureKey && (overriddenFeatureKeys.has(featureKey) || ignoreStoredDecisionKeys.has(featureKey));
+}
+/**
+ * After one getFlag, drop the one-shot skip for this feature.
+ * Live force keys stay until the next force or until QA closes.
+ */
+function consumeQaStoredDecisionSkip(featureKey) {
+    if (featureKey) {
+        ignoreStoredDecisionKeys.delete(featureKey);
+    }
+}
+/**
+ * Wipes all force state, including the one-shot skip set.
+ * Tests use this. Closing QA should call `deactivateQaSettingsOverride` instead,
+ * so getFlag still ignores leftover QA storage once.
+ */
+function clearQaSettingsOverride() {
+    lastQaOverride = undefined;
+    overriddenFeatureKeys.clear();
+    ignoreStoredDecisionKeys.clear();
+    clearStoredQaOverride();
+}
+/**
+ * Panel closed or user hit Reset.
+ *
+ * Live force keys move into the one-shot skip set, then force memory and
+ * localStorage are cleared. Next getFlag for those keys re-evaluates instead
+ * of returning a QA-forced stored variation.
+ */
+function deactivateQaSettingsOverride() {
+    overriddenFeatureKeys.forEach(function (key) {
+        ignoreStoredDecisionKeys.add(key);
+    });
+    lastQaOverride = undefined;
+    overriddenFeatureKeys.clear();
+    clearStoredQaOverride();
+}
+/**
+ * Apply failed (invalid schema or client returned false).
+ * Forget the force so the next settings update does not keep retrying a bad payload.
+ */
+function discardFailedQaOverride() {
+    lastQaOverride = undefined;
+    overriddenFeatureKeys.clear();
+    clearStoredQaOverride();
+}
+/**
+ * Builds a mutated copy of server settings that matches the panel force.
+ *
+ * Example: flag ON, everyone in one variation, holdout/MEG removed for that flag.
+ * Returns null if nothing could be applied. Never throws.
+ * On success, remembers the payload and the feature keys that were forced.
+ */
+function applyQaSettingsOverride(apiSettings, payload) {
+    try {
+        if (!(0, DataTypeUtil_1.isObject)(apiSettings) || !(0, DataTypeUtil_1.isObject)(payload)) {
+            return null;
+        }
+        var entries = getQaOverrideEntries(payload);
+        if (entries.length === 0) {
+            return null;
+        }
+        // Always change a copy. Never edit the real server settings object.
+        var settings = (0, FunctionUtil_1.cloneObject)(apiSettings);
+        var appliedKeys = [];
+        for (var _i = 0, entries_1 = entries; _i < entries_1.length; _i++) {
+            var entry = entries_1[_i];
+            var featureKey = applyOneQaOverrideEntry(settings, payload, entry);
+            if (featureKey) {
+                appliedKeys.push(featureKey);
+            }
+        }
+        if (appliedKeys.length === 0) {
+            return null;
+        }
+        rememberQaOverride(payload, appliedKeys);
+        return settings;
+    }
+    catch (_a) {
+        return null;
+    }
+}
+/**
+ * Handles a trusted iframe message: force flags (`updateSettings`) or reset.
+ *
+ * QaPanelUtil already checked origin and iframe source. This only runs while
+ * qaMode is on. On success it reloads the page so the host app calls getFlag
+ * again with the forced settings — the host does not need to listen for
+ * `wingify-qa-settings-updated`.
+ */
+function handleQaUpdateSettingsMessage(message, client) {
+    var _a;
+    try {
+        if (!client || typeof client.applyQaMutatedSettings !== 'function' || ((_a = client.isQaMode) === null || _a === void 0 ? void 0 : _a.call(client)) !== true) {
+            return;
+        }
+        if (!message || typeof message.type !== 'string') {
+            return;
+        }
+        if (message.type === exports.QA_RESET_SETTINGS_TYPE) {
+            restoreDefaultQaSettings(client);
+            return;
+        }
+        if (message.type !== exports.QA_UPDATE_SETTINGS_TYPE || !(0, DataTypeUtil_1.isObject)(message.data)) {
+            return;
+        }
+        var source = client.originalSettings;
+        var mutated = applyQaSettingsOverride(source, message.data);
+        if (!mutated) {
+            return;
+        }
+        var payload_1 = message.data;
+        whenQaMutatedSettingsApplied(client.applyQaMutatedSettings(mutated), function () {
+            notifyQaHostSettingsUpdated(payload_1);
+            // Persist already happened in rememberQaOverride; reload so the host re-inits UI.
+            (0, BrowserReloadUtil_1.reloadHostPage)();
+        }, function () {
+            discardFailedQaOverride();
+        });
+    }
+    catch (_b) {
+        // A QA override must not break the page message handler.
+    }
+}
+/**
+ * Reset path: drop the force, put `originalSettings` back on the client, then reload.
+ * If restore fails, do not reload — the host would look like it has default settings when it does not.
+ */
+function restoreDefaultQaSettings(client) {
+    deactivateQaSettingsOverride();
+    var source = client.originalSettings;
+    var applied = (0, DataTypeUtil_1.isObject)(source) ? client.applyQaMutatedSettings((0, FunctionUtil_1.cloneObject)(source)) : true;
+    whenQaMutatedSettingsApplied(applied, function () {
+        notifyQaHostSettingsUpdated();
+        (0, BrowserReloadUtil_1.reloadHostPage)();
+    }, function () {
+        // Restore failed; do not reload as if the host has default settings.
+    });
+}
+/**
+ * Waits for `applyQaMutatedSettings` to finish, then runs success or failure.
+ *
+ * Sync `false` / void stays sync (tests and WingifyClient). A Promise is awaited
+ * so we do not reload before settings are actually applied. `false` means failure.
+ */
+function whenQaMutatedSettingsApplied(applied, onSuccess, onFailure) {
+    if (applied != null && typeof applied.then === 'function') {
+        void Promise.resolve(applied)
+            .then(function (result) {
+            if (result === false) {
+                onFailure();
+                return;
+            }
+            onSuccess();
+        })
+            .catch(function () {
+            onFailure();
+        });
+        return;
+    }
+    if (applied === false) {
+        onFailure();
+        return;
+    }
+    onSuccess();
+}
+function getQaOverrideEntries(payload) {
+    if (!Array.isArray(payload.flags)) {
+        return [];
+    }
+    return payload.flags.filter(function (entry) { return (0, DataTypeUtil_1.isObject)(entry) && (0, DataTypeUtil_1.isObject)(entry.flag); });
+}
+/**
+ * Applies one panel force onto the settings copy.
+ *
+ * - `enabled: false` → flag OFF, campaign traffic 0.
+ * - otherwise find the campaign, remove MEG/holdout blockers, turn flag ON,
+ *   then either force everyone or whitelist one `userId`.
+ *
+ * Returns the feature key on success, or null if the flag/campaign was not found.
+ */
+function applyOneQaOverrideEntry(settings, payload, entry) {
+    if (!(0, DataTypeUtil_1.isObject)(entry.flag)) {
+        return null;
+    }
+    var feature = findFeature(settings, entry.flag);
+    if (!feature || !feature.key) {
+        return null;
+    }
+    // QA asked to turn the flag off.
+    if (entry.flag.enabled === false) {
+        feature.status = 'OFF';
+        disableFeature(settings, feature);
+        return feature.key;
+    }
+    var campaign = findCampaign(settings, feature, entry.variation);
+    if (!campaign) {
+        return null;
+    }
+    // Remove group/holdout blockers so the forced variation can win.
+    detachCampaignFromMeg(settings, campaign.id);
+    detachFeatureFromHoldouts(settings, feature.id);
+    feature.status = 'ON';
+    campaign.status = 'RUNNING';
+    var userId = typeof payload.userId === 'string' && payload.userId.trim() ? payload.userId.trim() : '';
+    if (userId) {
+        // Force only for this user.
+        enableForceForUser(settings, campaign, entry.variation, userId);
+    }
+    else {
+        // Force for everyone.
+        qualifyEveryone(campaign, entry.variation);
+    }
+    applyVariationVariables(campaign, entry.variation);
+    setFeatureRuleVariationId(feature, campaign, entry.variation);
+    return feature.key;
+}
+function rememberQaOverride(payload, featureKeys) {
+    // Clone so a later edit of the iframe message cannot change what we re-apply after reload.
+    lastQaOverride = (0, FunctionUtil_1.cloneObject)(payload);
+    rememberQaOverrideKeys(featureKeys);
+    writeStoredQaOverride(lastQaOverride);
+}
+function rememberQaOverrideKeys(featureKeys) {
+    overriddenFeatureKeys.clear();
+    for (var _i = 0, featureKeys_1 = featureKeys; _i < featureKeys_1.length; _i++) {
+        var key = featureKeys_1[_i];
+        if (key) {
+            overriddenFeatureKeys.add(key);
+        }
+    }
+}
+/**
+ * Writes the force payload to localStorage.
+ * After reload, WingifyClient.setQaMode(true) reads it via getLastQaOverride and applies it again.
+ */
+function writeStoredQaOverride(payload) {
+    try {
+        if (typeof localStorage === 'undefined' || !payload) {
+            return;
+        }
+        localStorage.setItem(constants_1.Constants.QA_SETTINGS_OVERRIDE_STORAGE_KEY, JSON.stringify(payload));
+    }
+    catch (_a) {
+        // Private mode or a full quota must not break the force.
+    }
+}
+/** Reads a previously saved force payload, if any. */
+function readStoredQaOverride() {
+    try {
+        if (typeof localStorage === 'undefined') {
+            return undefined;
+        }
+        var raw = localStorage.getItem(constants_1.Constants.QA_SETTINGS_OVERRIDE_STORAGE_KEY);
+        if (!raw) {
+            return undefined;
+        }
+        var parsed = JSON.parse(raw);
+        return (0, DataTypeUtil_1.isObject)(parsed) ? parsed : undefined;
+    }
+    catch (_a) {
+        return undefined;
+    }
+}
+/** Removes the saved force payload (reset / close / failed apply). */
+function clearStoredQaOverride() {
+    try {
+        if (typeof localStorage === 'undefined') {
+            return;
+        }
+        localStorage.removeItem(constants_1.Constants.QA_SETTINGS_OVERRIDE_STORAGE_KEY);
+    }
+    catch (_a) {
+        // Removing a stored force must not break close or reset.
+    }
+}
+/**
+ * Fires `wingify-qa-settings-updated` on the host page.
+ * Optional: the SDK itself reloads after force, so the host does not have to listen.
+ */
+function notifyQaHostSettingsUpdated(payload) {
+    try {
+        if (typeof window === 'undefined' || typeof CustomEvent === 'undefined') {
+            return;
+        }
+        window.dispatchEvent(new CustomEvent(exports.QA_SETTINGS_UPDATED_EVENT, { detail: payload }));
+    }
+    catch (_a) {
+        // A missing window must not break the override.
+    }
+}
+/** Find the feature on the settings copy by key, then by id. */
+function findFeature(settings, flag) {
+    var features = Array.isArray(settings.features) ? settings.features : [];
+    if (flag.key) {
+        var byKey = features.find(function (feature) { return feature && feature.key === flag.key; });
+        if (byKey) {
+            return byKey;
+        }
+    }
+    if (flag.id != null) {
+        var byId = features.find(function (feature) { return feature && feature.id === flag.id; });
+        if (byId) {
+            return byId;
+        }
+    }
+    return null;
+}
+/**
+ * Finds the campaign to force: campaignId, then ruleKey, then variation id/name,
+ * then the first campaign on the feature (when the panel only said enabled:true).
+ */
+function findCampaign(settings, feature, variation) {
+    var campaigns = Array.isArray(settings.campaigns) ? settings.campaigns : [];
+    var spec = variation || {};
+    if (spec.campaignId != null) {
+        var byId = campaigns.find(function (campaign) { return campaign && campaign.id === spec.campaignId; });
+        if (byId) {
+            return byId;
+        }
+    }
+    if (spec.ruleKey) {
+        var rules = Array.isArray(feature.rules) ? feature.rules : [];
+        var rule_1 = rules.find(function (entry) { return entry && entry.ruleKey === spec.ruleKey; });
+        if (rule_1) {
+            var byRule = campaigns.find(function (campaign) { return campaign && campaign.id === rule_1.campaignId; });
+            if (byRule) {
+                return byRule;
+            }
+        }
+        var byCampaignRule = campaigns.find(function (campaign) { return campaign && campaign.ruleKey === spec.ruleKey; });
+        if (byCampaignRule) {
+            return byCampaignRule;
+        }
+    }
+    if (spec.campaignId != null || spec.ruleKey) {
+        return null;
+    }
+    var featureCampaigns = getFeatureCampaigns(campaigns, feature);
+    if (spec.id != null || spec.name) {
+        var byVariation = featureCampaigns.find(function (campaign) {
+            return (Array.isArray(campaign.variations) ? campaign.variations : []).some(function (variation) { return variation && isTargetVariation(variation, spec); });
+        });
+        if (byVariation) {
+            return byVariation;
+        }
+    }
+    // enabled:true without campaignId/ruleKey: first campaign by feature rule order.
+    return featureCampaigns[0] || null;
+}
+/** Campaigns for this feature, in feature-rule order (used when the panel did not send campaignId). */
+function getFeatureCampaigns(campaigns, feature) {
+    var rules = Array.isArray(feature.rules) ? __spreadArray([], feature.rules, true) : [];
+    rules.sort(function (left, right) {
+        var leftOrder = typeof (left === null || left === void 0 ? void 0 : left.order) === 'number' ? left.order : Number.POSITIVE_INFINITY;
+        var rightOrder = typeof (right === null || right === void 0 ? void 0 : right.order) === 'number' ? right.order : Number.POSITIVE_INFINITY;
+        return leftOrder - rightOrder;
+    });
+    var matched = [];
+    var seen = new Set();
+    var _loop_1 = function (rule) {
+        if (!(rule === null || rule === void 0 ? void 0 : rule.campaignId) || seen.has(rule.campaignId)) {
+            return "continue";
+        }
+        var campaign = campaigns.find(function (entry) { return entry && entry.id === rule.campaignId; });
+        if (campaign) {
+            seen.add(rule.campaignId);
+            matched.push(campaign);
+        }
+    };
+    for (var _i = 0, rules_1 = rules; _i < rules_1.length; _i++) {
+        var rule = rules_1[_i];
+        _loop_1(rule);
+    }
+    return matched;
+}
+/**
+ * Flag OFF: every campaign on this feature gets 0% traffic and 0 variation weight,
+ * so getFlag cannot enable it.
+ */
+function disableFeature(settings, feature) {
+    var campaignIds = new Set((Array.isArray(feature.rules) ? feature.rules : [])
+        .map(function (rule) { return rule && rule.campaignId; })
+        .filter(function (id) { return id != null; }));
+    for (var _i = 0, _a = settings.campaigns || []; _i < _a.length; _i++) {
+        var campaign = _a[_i];
+        if (!campaign || !campaignIds.has(campaign.id)) {
+            continue;
+        }
+        campaign.percentTraffic = 0;
+        for (var _b = 0, _c = campaign.variations || []; _b < _c.length; _b++) {
+            var variation = _c[_b];
+            if (variation) {
+                variation.weight = 0;
+            }
+        }
+    }
+}
+/**
+ * Force for every user: 100% traffic, empty segments, chosen variation weight 100,
+ * other variations 0. If the chosen variation is missing, the first variation gets 100.
+ */
+function qualifyEveryone(campaign, spec) {
+    campaign.segments = {};
+    campaign.percentTraffic = 100;
+    var variations = Array.isArray(campaign.variations) ? campaign.variations : [];
+    for (var _i = 0, variations_1 = variations; _i < variations_1.length; _i++) {
+        var variation = variations_1[_i];
+        if (!variation) {
+            continue;
+        }
+        variation.weight = isTargetVariation(variation, spec) ? 100 : 0;
+        if (isRolloutOrPersonalize(campaign.type)) {
+            variation.segments = {};
+        }
+    }
+    if (!variations.some(function (variation) { return variation && isTargetVariation(variation, spec); })) {
+        if (variations[0]) {
+            variations[0].weight = 100;
+        }
+    }
+}
+/**
+ * Force for one user only: turn on campaign whitelisting and put that user
+ * (or hashed id for rollout/personalize) on the target variation.
+ */
+function enableForceForUser(settings, campaign, spec, userId) {
+    var _a;
+    campaign.isForcedVariationEnabled = true;
+    var hashedId = (0, UuidUtil_1.getUUID)(userId, String((_a = settings.accountId) !== null && _a !== void 0 ? _a : ''));
+    var forceList = { or: [{ user: isRolloutOrPersonalize(campaign.type) ? hashedId : userId }] };
+    var variations = Array.isArray(campaign.variations) ? campaign.variations : [];
+    if (campaign.type === CampaignTypeEnum_1.CampaignTypeEnum.AB) {
+        for (var _i = 0, variations_2 = variations; _i < variations_2.length; _i++) {
+            var variation = variations_2[_i];
+            if (!variation) {
+                continue;
+            }
+            variation.segments = isTargetVariation(variation, spec) ? forceList : {};
+        }
+        return;
+    }
+    var target = variations.find(function (variation) { return variation && isTargetVariation(variation, spec); }) ||
+        variations[0];
+    if (target) {
+        target.whitelistedSegments = forceList;
+    }
+}
+/**
+ * If the panel sent variable values, write them onto the forced variation
+ * so getFlag returns those values during the preview.
+ */
+function applyVariationVariables(campaign, spec) {
+    if (!spec || !Array.isArray(spec.variables) || spec.variables.length === 0) {
+        return;
+    }
+    var variations = Array.isArray(campaign.variations) ? campaign.variations : [];
+    var target = variations.find(function (variation) { return variation && isTargetVariation(variation, spec); }) ||
+        variations[0];
+    if (!target) {
+        return;
+    }
+    var existing = Array.isArray(target.variables) ? target.variables : [];
+    target.variables = spec.variables.map(function (variable, index) {
+        var previous = existing.find(function (entry) { return entry && entry.key === variable.key; }) || existing[index] || {};
+        return __assign(__assign(__assign(__assign({}, previous), { key: variable.key }), (variable.type != null ? { type: variable.type } : {})), { value: variable.value });
+    });
+}
+/**
+ * Personalize rules store `variationId` on the feature rule. Keep that in sync
+ * with the forced variation so evaluation picks the same variation.
+ */
+function setFeatureRuleVariationId(feature, campaign, spec) {
+    if ((spec === null || spec === void 0 ? void 0 : spec.id) == null || !Array.isArray(feature.rules)) {
+        return;
+    }
+    for (var _i = 0, _a = feature.rules; _i < _a.length; _i++) {
+        var rule = _a[_i];
+        if (rule && rule.campaignId === campaign.id) {
+            rule.variationId = spec.id;
+        }
+    }
+}
+/**
+ * Take this campaign out of MEG groups on the settings copy.
+ * Otherwise another campaign in the same group could still win and hide the force.
+ */
+function detachCampaignFromMeg(settings, campaignId) {
+    if ((0, DataTypeUtil_1.isObject)(settings.campaignGroups)) {
+        delete settings.campaignGroups[String(campaignId)];
+    }
+    if (!(0, DataTypeUtil_1.isObject)(settings.groups)) {
+        return;
+    }
+    for (var _i = 0, _a = Object.values(settings.groups); _i < _a.length; _i++) {
+        var group = _a[_i];
+        if (!group || !Array.isArray(group.campaigns)) {
+            continue;
+        }
+        group.campaigns = group.campaigns.filter(function (id) { return Number(id) !== Number(campaignId); });
+    }
+}
+/**
+ * Take this feature out of holdouts on the settings copy.
+ * A holdout would disable the flag even after the panel forced it on.
+ */
+function detachFeatureFromHoldouts(settings, featureId) {
+    if (!Array.isArray(settings.holdouts)) {
+        return;
+    }
+    for (var _i = 0, _a = settings.holdouts; _i < _a.length; _i++) {
+        var holdout = _a[_i];
+        if (!holdout) {
+            continue;
+        }
+        if (holdout.isGlobal) {
+            holdout.isGlobal = false;
+        }
+        if (Array.isArray(holdout.featureIds)) {
+            holdout.featureIds = holdout.featureIds.filter(function (id) { return id !== featureId; });
+        }
+    }
+}
+/** True if this variation is the one the panel asked to force (id, else name/key). */
+function isTargetVariation(variation, spec) {
+    if (!spec) {
+        return false;
+    }
+    if (spec.id != null) {
+        return variation.id === spec.id;
+    }
+    if (spec.name) {
+        return variation.name === spec.name || variation.key === spec.name;
+    }
+    return false;
+}
+function isRolloutOrPersonalize(type) {
+    return type === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT || type === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE;
+}
+
+
+/***/ }),
+
 /***/ "./lib/utils/RetiredFlagUtil.ts":
 /*!**************************************!*\
   !*** ./lib/utils/RetiredFlagUtil.ts ***!
@@ -18272,14 +21763,14 @@ var EventEnum_1 = __webpack_require__(/*! ../enums/EventEnum */ "./lib/enums/Eve
  * and the whitelisted object, if any.
  */
 var evaluateRule = function (serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision) { return __awaiter(void 0, void 0, void 0, function () {
-    var payload, _a, preSegmentationResult, whitelistedObject;
+    var payload, _a, preSegmentationResult, whitelistedObject, segmentPass;
     return __generator(this, function (_b) {
         switch (_b.label) {
             case 0:
                 payload = null;
                 return [4 /*yield*/, (0, DecisionUtil_1.checkWhitelistingAndPreSeg)(serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision)];
             case 1:
-                _a = _b.sent(), preSegmentationResult = _a[0], whitelistedObject = _a[1];
+                _a = _b.sent(), preSegmentationResult = _a[0], whitelistedObject = _a[1], segmentPass = _a[2];
                 // If pre-segmentation is successful and a whitelisted object exists, proceed to send an impression
                 if (preSegmentationResult && (0, DataTypeUtil_1.isObject)(whitelistedObject) && Object.keys(whitelistedObject).length > 0) {
                     // Update the decision object with campaign and variation details
@@ -18291,8 +21782,14 @@ var evaluateRule = function (serviceContainer, feature, campaign, context, evalu
                     // Send an impression for the variation shown
                     payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, campaign.getId(), whitelistedObject.variation.id, context);
                 }
-                // Return the results of the evaluation
-                return [2 /*return*/, { preSegmentationResult: preSegmentationResult, whitelistedObject: whitelistedObject, updatedDecision: decision, payload: payload }];
+                // segmentPass is the raw segmentation result (whitelist can still make preSegmentationResult true).
+                return [2 /*return*/, {
+                        preSegmentationResult: preSegmentationResult,
+                        whitelistedObject: whitelistedObject,
+                        segmentPass: segmentPass,
+                        updatedDecision: decision,
+                        payload: payload,
+                    }];
         }
     });
 }); };
@@ -18510,11 +22007,17 @@ var GatewayServiceUtil_1 = __webpack_require__(/*! ./GatewayServiceUtil */ "./li
  * @param settings settings
  * @param wingifyClientInstance WingifyClient instance
  * @param logManager Log manager instance
+ * @param preserveOriginalSettings When true (QA force), update live `settings` only.
+ *   Leave `originalSettings` as the server snapshot so reset/close can restore it.
  */
-function setSettingsAndAddCampaignsToRules(settings, wingifyClientInstance, logManager) {
+function setSettingsAndAddCampaignsToRules(settings, wingifyClientInstance, logManager, preserveOriginalSettings) {
+    if (preserveOriginalSettings === void 0) { preserveOriginalSettings = false; }
     // create settings model and set it to wingifyClientInstance
     wingifyClientInstance.settings = new SettingsModel_1.SettingsModel(settings);
-    wingifyClientInstance.originalSettings = settings;
+    // QA force must not replace the server copy. Normal settings updates still do.
+    if (!preserveOriginalSettings) {
+        wingifyClientInstance.originalSettings = settings;
+    }
     // Optimize loop by avoiding multiple calls to `getCampaigns()`
     var campaigns = wingifyClientInstance.settings.getCampaigns();
     campaigns.forEach(function (campaign, index) {

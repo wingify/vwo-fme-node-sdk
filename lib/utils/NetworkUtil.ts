@@ -43,6 +43,7 @@ import { ApiEnum } from '../enums/ApiEnum';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum';
 import { ServiceContainer } from '../services/ServiceContainer';
 import { SDKMetaUtil } from './SDKMetaUtil';
+import { notifyQaDacdnEvent } from './QaAssistantChannel';
 
 /**
  * Constructs the settings path with API key and account ID.
@@ -497,6 +498,12 @@ export async function sendPostApiRequest(
   eventProperties: any = {},
   campaignInfo: any = {},
 ): Promise<void> {
+  // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+  if (serviceContainer.isQaMode()) {
+    notifyQaDacdnEvent(serviceContainer, properties?.en, payload);
+    return;
+  }
+
   const retryConfig: IRetryConfig = serviceContainer.getNetworkManager().getRetryConfig();
   const isGatewayServiceConfigured = Boolean(serviceContainer.getWingifyOptions()?.gatewayService);
 
@@ -783,6 +790,12 @@ export async function sendEvent(
   payload: Record<string, any>,
   eventName: string,
 ): Promise<any> {
+  // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+  if (serviceContainer.isQaMode()) {
+    notifyQaDacdnEvent(serviceContainer, eventName || properties?.en, payload);
+    return Promise.resolve(false);
+  }
+
   // Create a new deferred object to manage promise resolution
   const deferredObject = new Deferred();
   const isGatewayServiceConfigured = Boolean(serviceContainer.getWingifyOptions()?.gatewayService);

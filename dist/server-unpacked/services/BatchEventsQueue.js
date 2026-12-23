@@ -61,6 +61,7 @@ var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 var log_messages_1 = require("../enums/log-messages");
 var BatchEventsDispatcher_1 = __importDefault(require("../utils/BatchEventsDispatcher"));
 var SDKMetaUtil_1 = require("../utils/SDKMetaUtil");
+var QaAssistantChannel_1 = require("../utils/QaAssistantChannel");
 var BatchEventsQueue = /** @class */ (function () {
     /**
      * Constructor for the BatchEventsQueue
@@ -120,11 +121,17 @@ var BatchEventsQueue = /** @class */ (function () {
      * @param payload - The event to enqueue
      */
     BatchEventsQueue.prototype.enqueue = function (payload) {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
         // Block enqueue while panic mode is active — the event must not be queued or dispatched.
         if ((_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getPanicModeForcedRefreshControlService()) === null || _b === void 0 ? void 0 : _b.isPanicModeActivated()) {
             var eventName = (_f = (_e = (_d = (_c = payload === null || payload === void 0 ? void 0 : payload.d) === null || _c === void 0 ? void 0 : _c.event) === null || _d === void 0 ? void 0 : _d.props) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : 'event';
             this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: eventName }));
+            return;
+        }
+        // In QA mode, show the event in the QA panel.
+        // Do not add it to the queue, so it is not sent to DaCDN later.
+        if ((_h = (_g = this.serviceContainer) === null || _g === void 0 ? void 0 : _g.isQaMode) === null || _h === void 0 ? void 0 : _h.call(_g)) {
+            (0, QaAssistantChannel_1.notifyQaDacdnEvent)(this.serviceContainer, (_k = (_j = payload === null || payload === void 0 ? void 0 : payload.d) === null || _j === void 0 ? void 0 : _j.event) === null || _k === void 0 ? void 0 : _k.name, payload);
             return;
         }
         // Enqueue the event in the queue

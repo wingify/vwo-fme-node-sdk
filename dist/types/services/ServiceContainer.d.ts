@@ -43,6 +43,7 @@ export declare class ServiceContainer {
   private suppressTrackingCalls;
   private suppressMAU;
   private pollingStopCallback;
+  private qaMode;
   private forceRefreshHandler;
   private panicModeForcedRefreshControlService;
   private internalEventsThrottleService;
@@ -182,6 +183,15 @@ export declare class ServiceContainer {
    * Stops settings polling if it was started. No-op if polling was not active.
    */
   stopPolling(): void;
+  /**
+   * Returns true while QA mode is on.
+   * Other parts of the SDK check this to decide how to behave during QA.
+   */
+  isQaMode(): boolean;
+  /**
+   * Turns QA mode on or off by saving true or false.
+   */
+  setQaMode(enabled: boolean): void;
   /**
    * Registers the callback used when a successful collect/batch response signals `forceRefresh`.
    * Wired by VWOClient to `updateSettings(undefined, true)` to avoid importing VWOClient from network utilities.

@@ -39,6 +39,7 @@ var ServiceContainer = /** @class */ (function () {
         this.suppressTrackingCalls = false;
         this.suppressMAU = false;
         this.pollingStopCallback = null;
+        this.qaMode = false; // True while QA mode is on.
         this.forceRefreshHandler = null;
         this.internalEventsThrottleService = null;
         this.originalSettingsDocument = {};
@@ -277,8 +278,20 @@ var ServiceContainer = /** @class */ (function () {
     ServiceContainer.prototype.stopPolling = function () {
         if (this.pollingStopCallback) {
             this.pollingStopCallback();
-            this.pollingStopCallback = null;
         }
+    };
+    /**
+     * Returns true while QA mode is on.
+     * Other parts of the SDK check this to decide how to behave during QA.
+     */
+    ServiceContainer.prototype.isQaMode = function () {
+        return this.qaMode === true;
+    };
+    /**
+     * Turns QA mode on or off by saving true or false.
+     */
+    ServiceContainer.prototype.setQaMode = function (enabled) {
+        this.qaMode = enabled === true;
     };
     /**
      * Registers the callback used when a successful collect/batch response signals `forceRefresh`.

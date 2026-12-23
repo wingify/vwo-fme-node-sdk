@@ -30,6 +30,16 @@ import { ServiceContainer } from '../services/ServiceContainer';
 import { StorageDecorator } from '../decorators/StorageDecorator';
 
 /**
+ * What GetFlag needs to log one holdout step for QA:
+ * did segmentation pass, and did traffic put the user in the holdout.
+ */
+export type HoldoutEvaluationDetail = {
+  holdout: HoldoutModel;
+  isInHoldout: boolean;
+  segmentPass: boolean;
+};
+
+/**
  * Gets the applicable holdouts for a given feature ID.
  * @param settings - The settings object.
  * @param featureId - The feature ID.
@@ -55,7 +65,12 @@ export async function getMatchedHoldouts(
   feature: FeatureModel,
   context: ContextModel,
   storedData: any,
-): Promise<{ matchedHoldouts: HoldoutModel[]; notMatchedHoldouts: HoldoutModel[]; holdoutPayloads: any[] } | null> {
+): Promise<{
+  matchedHoldouts: HoldoutModel[];
+  notMatchedHoldouts: HoldoutModel[];
+  holdoutPayloads: any[];
+  holdoutEvaluations: HoldoutEvaluationDetail[];
+} | null> {
   const settings = serviceContainer.getSettings();
 
   // storedData has isInHoldoutId and notInHoldoutId, we need to use these to check if the holdout is already evaluated
@@ -71,10 +86,13 @@ export async function getMatchedHoldouts(
   const notMatchedHoldouts: HoldoutModel[] = [];
 
   // if there are no applicable holdouts, return null
-  if (!applicableHoldouts.length) return { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [] };
+  if (!applicableHoldouts.length) {
+    return { matchedHoldouts: [], notMatchedHoldouts: [], holdoutPayloads: [], holdoutEvaluations: [] };
+  }
 
   const matchedHoldouts: HoldoutModel[] = [];
   const holdoutPayloads: any[] = [];
+  const holdoutEvaluations: HoldoutEvaluationDetail[] = [];
 
   // iterate through the applicable holdouts
   // for each holdout, validate the segmentation and determine if user is IN or NOT IN
@@ -118,6 +136,8 @@ export async function getMatchedHoldouts(
       );
       variationId = Constants.VARIATION_NOT_PART_OF_HOLDOUT; // NOT IN holdout
       notMatchedHoldouts.push(holdout);
+      // Segmentation failed: user is not in holdout. QA reasons will show the failed segments.
+      holdoutEvaluations.push({ holdout, isInHoldout: false, segmentPass: false });
     } else {
       // Check traffic allocation
       const hashKey = `${settings.getAccountId()}_${holdout.getId()}_${context.getId()}`;
@@ -150,6 +170,12 @@ export async function getMatchedHoldouts(
         );
         notMatchedHoldouts.push(holdout);
       }
+      // Segmentation passed; traffic decided in vs out. QA logs both checks.
+      holdoutEvaluations.push({
+        holdout,
+        isInHoldout,
+        segmentPass: true,
+      });
     }
 
     // Create holdout payload for ALL applicable holdouts (both IN and NOT IN)
@@ -169,6 +195,7 @@ export async function getMatchedHoldouts(
     matchedHoldouts,
     notMatchedHoldouts,
     holdoutPayloads,
+    holdoutEvaluations,
   };
 }
 

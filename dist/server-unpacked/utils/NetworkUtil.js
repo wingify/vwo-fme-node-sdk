@@ -98,6 +98,7 @@ var DebuggerServiceUtil_1 = require("./DebuggerServiceUtil");
 var ApiEnum_1 = require("../enums/ApiEnum");
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
 var SDKMetaUtil_1 = require("./SDKMetaUtil");
+var QaAssistantChannel_1 = require("./QaAssistantChannel");
 /**
  * Constructs the settings path with API key and account ID.
  * @param {string} sdkKey - The API key.
@@ -446,6 +447,11 @@ function sendPostApiRequest(serviceContainer_1, properties_1, payload_1, userId_
         return __generator(this, function (_b) {
             switch (_b.label) {
                 case 0:
+                    // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+                    if (serviceContainer.isQaMode()) {
+                        (0, QaAssistantChannel_1.notifyQaDacdnEvent)(serviceContainer, properties === null || properties === void 0 ? void 0 : properties.en, payload);
+                        return [2 /*return*/];
+                    }
                     retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
                     isGatewayServiceConfigured = Boolean((_a = serviceContainer.getWingifyOptions()) === null || _a === void 0 ? void 0 : _a.gatewayService);
                     headers = {};
@@ -667,6 +673,11 @@ function sendEvent(serviceContainer, properties, payload, eventName) {
         var deferredObject, isGatewayServiceConfigured, retryConfig, request;
         var _a;
         return __generator(this, function (_b) {
+            // If QA mode is on, mirror the event to the QA panel and skip the real DaCDN POST.
+            if (serviceContainer.isQaMode()) {
+                (0, QaAssistantChannel_1.notifyQaDacdnEvent)(serviceContainer, eventName || (properties === null || properties === void 0 ? void 0 : properties.en), payload);
+                return [2 /*return*/, Promise.resolve(false)];
+            }
             deferredObject = new PromiseUtil_1.Deferred();
             isGatewayServiceConfigured = Boolean((_a = serviceContainer.getWingifyOptions()) === null || _a === void 0 ? void 0 : _a.gatewayService);
             retryConfig = serviceContainer.getNetworkManager().getRetryConfig();

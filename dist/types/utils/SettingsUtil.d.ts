@@ -20,9 +20,12 @@ import { LogManager } from '../packages/logger';
  * @param settings settings
  * @param wingifyClientInstance WingifyClient instance
  * @param logManager Log manager instance
+ * @param preserveOriginalSettings When true (QA force), update live `settings` only.
+ *   Leave `originalSettings` as the server snapshot so reset/close can restore it.
  */
 export declare function setSettingsAndAddCampaignsToRules(
   settings: any,
   wingifyClientInstance: IWingifyClient,
   logManager: LogManager,
+  preserveOriginalSettings?: boolean,
 ): void;

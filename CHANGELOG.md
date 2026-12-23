@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.100.0] - 2026-12-23
+
+### Added
+
+- Added the **Feature Management QA assistant** in the **JavaScript (browser) SDK** only. Open it with **Ctrl+Shift+F+M** or `?wingify_fme_qa_assistant=true` in the page URL. The assistant loads from the Wingify edge host and does not run in the Node SDK.
+
+  While QA mode is active, the SDK:
+
+  - Stops settings polling so server refreshes do not overwrite forced preview settings.
+  - Skips sending impressions and events to DaCDN; mirrors them to the panel instead.
+  - Skips reading and writing per-user `getFlag` storage so evaluations stay fresh for debugging.
+  - Streams **user context** from `getFlag` and `getFlags`, a flag/rule/holdout/MEG **catalog**, and step-by-step **evaluation reasons** (holdout, rollout, experiment, personalize) to the panel.
+  - Supports **forcing** flag on/off and variation from the panel; forces are stored in `localStorage` and survive reload until reset or close.
+
+  Only one QA assistant can be open at a time. If the Web Experimentation QA assistant is already on the page, opening Feature Management QA shows an alert instead of loading a second panel.
+
 ## [1.95.0] - 2026-11-03
 
 ### Added

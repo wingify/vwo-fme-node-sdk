@@ -49,6 +49,7 @@ export class ServiceContainer {
   private suppressTrackingCalls: boolean = false;
   private suppressMAU: boolean = false;
   private pollingStopCallback: (() => void) | null = null;
+  private qaMode: boolean = false; // True while QA mode is on.
   private forceRefreshHandler: ((isRefreshFromPanicClear?: boolean) => Promise<void>) | null = null;
   private panicModeForcedRefreshControlService: PanicModeForcedRefreshControlService;
   private internalEventsThrottleService: InternalEventsThrottleService | null = null;
@@ -319,8 +320,22 @@ export class ServiceContainer {
   public stopPolling(): void {
     if (this.pollingStopCallback) {
       this.pollingStopCallback();
-      this.pollingStopCallback = null;
     }
+  }
+
+  /**
+   * Returns true while QA mode is on.
+   * Other parts of the SDK check this to decide how to behave during QA.
+   */
+  public isQaMode(): boolean {
+    return this.qaMode === true;
+  }
+
+  /**
+   * Turns QA mode on or off by saving true or false.
+   */
+  public setQaMode(enabled: boolean): void {
+    this.qaMode = enabled === true;
   }
 
   /**

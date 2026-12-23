@@ -116,7 +116,10 @@ export declare class WingifyBuilder implements IWingifyBuilder {
    * @returns {this} The instance of this builder.
    */
   /**
-   * Initializes the polling with the provided poll interval.
+   * Registers the function that stops settings polling, then starts the settings poll timer.
+   *
+   * When QA mode is turned on, setQaMode(true) stops polling.
+   * If QA mode is already on, this method records the interval but does not start the timer.
    * @returns {this} The instance of this builder.
    */
   initPolling(): this;
@@ -127,12 +130,17 @@ export declare class WingifyBuilder implements IWingifyBuilder {
    */
   build(settings: Record<any, any>): IWingifyClient;
   /**
-   * Checks and polls for settings updates at the provided interval.
+   * Starts the poll loop. If qaMode is on, stop any timer and return —
+   * polling must stay off for the whole QA session.
    */
   checkAndPoll(): void;
   /**
    * Stops the settings polling timer. No further polls will be scheduled.
    */
   stopPolling(): void;
+  /**
+   * After settings load, pick pollInterval from settings if init did not set one,
+   * then maybe start polling. If qaMode is on, only stop polling.
+   */
   private updatePollIntervalAndCheckAndPoll;
 }

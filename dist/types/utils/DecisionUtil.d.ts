@@ -13,7 +13,7 @@ export declare const checkWhitelistingAndPreSeg: (
   megGroupWinnerCampaigns: Map<number, any>,
   storageService: IStorageService,
   decision: any,
-) => Promise<[boolean, any]>;
+) => Promise<[boolean, any, boolean]>;
 export declare const evaluateTrafficAndGetVariation: (
   serviceContainer: ServiceContainer,
   campaign: CampaignModel,

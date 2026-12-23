@@ -29,6 +29,7 @@ import { sendDebugEventToWingify } from './DebuggerServiceUtil';
 import { applyDaCdnControlFromNetworkResponse, createNetWorkAndRetryDebugEvent } from './NetworkUtil';
 import { EventEnum } from '../enums/EventEnum';
 import { ServiceContainer } from '../services/ServiceContainer';
+import { notifyQaDacdnEvent } from './QaAssistantChannel';
 
 export class BatchEventsDispatcher {
   public static async dispatch(
@@ -52,6 +53,20 @@ export class BatchEventsDispatcher {
     payload: Record<string, any>,
     flushCallback: (error: Error | null, data: Record<string, any>) => void,
   ): Promise<Record<string, any>> {
+    // Send each event to the QA panel.
+    const events = payload?.ev;
+    if (Array.isArray(events)) {
+      for (const entry of events) {
+        notifyQaDacdnEvent(serviceContainer, entry?.d?.event?.name, entry);
+      }
+    }
+
+    // If QA mode is on, skip the batch HTTP POST. Report success so the queue can clear.
+    if (serviceContainer.isQaMode()) {
+      flushCallback(null, payload);
+      return Promise.resolve({ status: 'success', events: payload });
+    }
+
     const deferred = new Deferred();
     const retryConfig = serviceContainer.getNetworkManager().getRetryConfig();
 

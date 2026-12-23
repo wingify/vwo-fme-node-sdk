@@ -27,6 +27,8 @@ import { isObject, isArray } from '../utils/DataTypeUtil.js';
 import { evaluateTrafficAndGetVariation } from '../utils/DecisionUtil.js';
 import { getAllExperimentRules, getFeatureFromKey, getSpecificRulesBasedOnType } from '../utils/FunctionUtil.js';
 import { buildMessage } from '../utils/LogMessageUtil.js';
+import { FlagEvaluationReasonCodeEnum } from '../enums/FlagEvaluationReasonCodeEnum.js';
+import { createFlagEvaluationReason, logFlagFinalEvaluationResult, logFlagSectionResult, } from '../models/FlagEvaluationReasonModel.js';
 import { Deferred } from '../utils/PromiseUtil.js';
 import { evaluateRule } from '../utils/RuleEvaluationUtil.js';
 import { isFeatureFlagRetired } from '../utils/RetiredFlagUtil.js';
@@ -36,6 +38,9 @@ import { Constants } from '../constants/index.js';
 import { getActiveEventDispatchPolicy } from '../utils/EventDispatchPolicyUtil.js';
 import { getCurrentGetFlagsBatchContext } from '../services/GetFlagsBatchContext.js';
 import { getApplicableHoldouts, getMatchedHoldouts, sendNetworkCallsForNotInHoldouts } from '../utils/HoldoutUtil.js';
+import { buildHoldoutEvaluationReasons, buildMegFailureReasonItem, buildSegTrafficReasons, getRulePreSegmentationDsl, } from '../utils/FlagEvaluationReasonUtil.js';
+// QA helpers: skip stored decisions while qaMode is on, or after a force/reset.
+import { consumeQaStoredDecisionSkip, isQaOverriddenFeature, shouldSkipQaStoredDecision, } from '../utils/QaSettingsOverrideUtil.js';
 import { sendImpressionForVariationShown, sendImpressionForVariationShownInBatch } from '../utils/ImpressionUtil.js';
 import { collectDeferredImpression, hasDeferredImpressionScope, runWithDeferredImpressionScope, takeDeferredImpressions, } from '../utils/DeferredImpressionCollector.js';
 import { exposeFlagResult } from '../utils/ImpressionExposureUtil.js';
@@ -196,7 +201,21 @@ export class FlagApi {
      */
     static async get(featureKey, context, serviceContainer) {
         // Keep this feature's deferred payloads separate from any parallel evaluation.
-        return runWithDeferredImpressionScope(featureKey, () => FlagApi.evaluateFlag(featureKey, context, serviceContainer));
+        return runWithDeferredImpressionScope(featureKey, async () => {
+            // QA needs a fresh evaluation so the panel can show holdout/rollout/experiment
+            // reasons. Skip storage when: panel is open, this flag is forced, or we just
+            // reset/closed and must ignore one leftover stored decision.
+            const skipStoredDecision = serviceContainer.isQaMode() || shouldSkipQaStoredDecision(featureKey);
+            try {
+                return await FlagApi.evaluateFlag(featureKey, context, serviceContainer, skipStoredDecision);
+            }
+            finally {
+                // One-shot flag from QA reset/close is consumed here; qaMode keeps skipping storage every call.
+                if (shouldSkipQaStoredDecision(featureKey)) {
+                    consumeQaStoredDecisionSkip(featureKey);
+                }
+            }
+        });
     }
     /**
      * Runs the full flag evaluation: stored decisions, holdouts, rollout and experiment rules,
@@ -205,13 +224,16 @@ export class FlagApi {
      * @param featureKey - Feature key to evaluate.
      * @param context - User context for the evaluation.
      * @param serviceContainer - Shared SDK service container.
+     * @param skipStoredDecision - When true, ignore stored decisions for this evaluation.
      * @returns {Promise<Flag>} The evaluated flag, finalized for exposeResult().
      */
-    static async evaluateFlag(featureKey, context, serviceContainer) {
+    static async evaluateFlag(featureKey, context, serviceContainer, skipStoredDecision) {
         let isEnabled = false;
         let rolloutVariationToReturn = null;
         let experimentVariationToReturn = null;
         let shouldCheckForExperimentsRules = false;
+        let lastSectionFailure; // Last section failure reason
+        let winningOutcome; // Winning outcome of the flag
         const passedRulesInformation = {}; // for storing and integration callback
         const deferredObject = new Deferred();
         const evaluatedFeatureMap = new Map();
@@ -254,7 +276,10 @@ export class FlagApi {
             sId: context.getSessionId(),
         };
         const storageService = new StorageService(serviceContainer);
-        const storedData = await new StorageDecorator().getFeatureFromStorage(featureKey, context, storageService, serviceContainer);
+        // Empty storedData forces the full holdout → rollout → experiment path.
+        const storedData = skipStoredDecision
+            ? {}
+            : await new StorageDecorator().getFeatureFromStorage(featureKey, context, storageService, serviceContainer);
         // if storedData has isInHoldoutId, then check if the settings stil contain atleast 1 holdoutGroup that is present in the storedData
         const storedIsInHoldoutId = storedData?.isInHoldoutId ?? storedData?.holdoutGroupId;
         const storedNotInHoldoutId = storedData?.notInHoldoutId ?? [];
@@ -279,7 +304,7 @@ export class FlagApi {
                             ...notMatchedHoldouts.map((holdout) => holdout.getId()),
                         ];
                         // store the updated holdout ids in storage and push the updated not in holdout ids to the notInHoldoutIds array
-                        new StorageDecorator().setDataInStorage({
+                        persistGetFlagDecision(featureKey, {
                             featureKey,
                             context,
                             isInHoldoutId: updatedHoldoutIds,
@@ -323,6 +348,7 @@ export class FlagApi {
         }
         if (storedData?.featureId && isFeatureIdPresentInSettings(serviceContainer.getSettings(), storedData.featureId)) {
             if (storedData?.experimentVariationId) {
+                // Stored AB experiment decision (experimentKey + experimentVariationId in client storage).
                 if (storedData.experimentKey) {
                     const variation = getVariationFromCampaignKey(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
                     if (variation) {
@@ -349,9 +375,14 @@ export class FlagApi {
                                 isEnabled: true,
                             });
                         }
+                        // Cached experiment decision served from storage cache.
+                        logFlagEvaluationResult(serviceContainer, featureKey, true, context, variation, undefined, {
+                            stage: 'storage',
+                        });
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(true, context.getSessionId(), context.getUuid(), variation), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return deferredObject.promise;
                     }
+                    // Cached experiment no longer in settings — ignore storage and evaluate below.
                 }
             }
             else if (storedData?.rolloutKey && storedData?.rolloutId) {
@@ -376,8 +407,11 @@ export class FlagApi {
                     // variationShown is NOT re-fired for cached rollout decisions.
                     // Usage tracking call will be dispatched at the end if no other experiment rule matches.
                     isEnabled = true;
+                    lastSectionFailure = undefined;
                     shouldCheckForExperimentsRules = true;
                     rolloutVariationToReturn = variation;
+                    // Cached rollout decision served from storage cache.
+                    winningOutcome = { stage: 'storage' };
                     // fetchFlags only: rebuild the stored rollout (and previously stored holdouts).
                     // Experiment rules and the impact campaign are evaluated fresh below, so they are
                     // omitted here. No-op for getFlag / getFlags.
@@ -396,6 +430,7 @@ export class FlagApi {
                     evaluatedFeatureMap.set(featureKey, featureInfo);
                     Object.assign(passedRulesInformation, featureInfo);
                 }
+                // Cached rollout missing from settings — evaluate below.
             }
         }
         if (!isObject(feature) || feature === undefined) {
@@ -409,13 +444,19 @@ export class FlagApi {
             // Feature key not found in settings (flag is OFF or not yet created).
             // No variationShown possible. Send usage tracking call before rejecting.
             sendTrackingUsage(serviceContainer, context, isTrackingUsageEnabled, shouldFireImpressionEvents, featureKey); // fire-and-forget
+            // log the evaluation result (Feature not found in settings)
+            logFlagEvaluationResult(serviceContainer, featureKey, false, context, undefined, createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.FEATURE_NOT_FOUND, {
+                featureKey,
+                success: false,
+                reasons: [{ type: 'featureExists', passed: false }],
+            }));
             deferredObject.reject({});
             return deferredObject.promise;
         }
         await serviceContainer.getSegmentationManager().setContextualData(serviceContainer, feature, context);
         if (!isEnabled) {
             // Holdout group exclusion: if user falls into any holdout group for this feature, return disabled
-            const { matchedHoldouts, notMatchedHoldouts, holdoutPayloads } = await getMatchedHoldouts(serviceContainer, feature, context, storedData);
+            const { matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations } = await getMatchedHoldouts(serviceContainer, feature, context, storedData);
             decision.isPartOfHoldout = matchedHoldouts !== null && matchedHoldouts.length > 0;
             if ((matchedHoldouts !== null && matchedHoldouts.length > 0) ||
                 (notMatchedHoldouts !== null && notMatchedHoldouts.length > 0)) {
@@ -429,8 +470,25 @@ export class FlagApi {
                     holdoutGroupName: qualifiedHoldoutNames,
                     featureKey,
                 }));
-                // Store holdout decision in storage
-                new StorageDecorator().setDataInStorage({
+                // This will log one line per holdout (segment + traffic)
+                // and remember the holdout that disabled the flag for the final summary.
+                let holdoutResult;
+                for (const evaluation of holdoutEvaluations) {
+                    const holdout = evaluation.holdout;
+                    const result = createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT, {
+                        featureKey,
+                        success: !evaluation.isInHoldout,
+                        holdoutId: holdout.getId(),
+                        holdoutGroupName: holdout.getName(),
+                        reasons: await buildHoldoutEvaluationReasons(evaluation, context, serviceContainer),
+                    });
+                    logFlagSectionResult(serviceContainer, result);
+                    if (evaluation.isInHoldout) {
+                        holdoutResult = result;
+                    }
+                }
+                lastSectionFailure = holdoutResult;
+                persistGetFlagDecision(featureKey, {
                     featureKey,
                     context,
                     isInHoldoutId: matchedHoldouts.map((holdout) => holdout.getId()),
@@ -456,6 +514,8 @@ export class FlagApi {
                 }
                 // Holdout variationShown(variation=1) was fired above — server handles usage tracking.
                 // No explicit usage tracking call needed here.
+                // log the evaluation result (User excluded due to holdout)
+                logFlagEvaluationResult(serviceContainer, featureKey, false, context, undefined, holdoutResult);
                 deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(false, context.getSessionId(), context.getUuid(), new VariationModel()), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                 return deferredObject.promise;
             }
@@ -464,6 +524,18 @@ export class FlagApi {
                     featureKey,
                     userId: context.getId(),
                 }));
+                // This will log one line per holdout (segment + traffic)
+                // and remember the holdout that passed for the final summary. (User is not excluded due to holdout)
+                for (const evaluation of holdoutEvaluations) {
+                    const holdout = evaluation.holdout;
+                    logFlagSectionResult(serviceContainer, createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.HOLDOUT_RESULT, {
+                        featureKey,
+                        success: !evaluation.isInHoldout,
+                        holdoutId: holdout.getId(),
+                        holdoutGroupName: holdout.getName(),
+                        reasons: await buildHoldoutEvaluationReasons(evaluation, context, serviceContainer),
+                    }));
+                }
                 notInHoldoutIds.push(...notMatchedHoldouts.map((holdout) => holdout.getId()));
                 if (shouldFireImpressionEvents) {
                     if (serviceContainer.getSettingsService().isGatewayServiceProvided) {
@@ -484,12 +556,13 @@ export class FlagApi {
             }
         }
         const rollOutRules = getSpecificRulesBasedOnType(feature, CampaignTypeEnum.ROLLOUT); // get all rollout rules
+        // Each rollout rule → logFlagSectionResult (ROLLOUT_RESULT) for pass / segment fail / traffic fail.
         if (rollOutRules.length > 0 && !isEnabled) {
             const rolloutRulesToEvaluate = [];
             for (const rule of rollOutRules) {
                 const evaluateRuleResult = await evaluateRule(serviceContainer, feature, rule, context, evaluatedFeatureMap, null, storageService, decision);
                 const isForceUserApplicable = evaluateRuleResult[Constants.KEY_FORCED_USER_CHECK];
-                const { whitelistedObject, updatedDecision, payload } = evaluateRuleResult;
+                const { whitelistedObject, updatedDecision, payload, segmentPass: rolloutSegmentPass } = evaluateRuleResult;
                 Object.assign(decision, updatedDecision);
                 if (payload && isImpressionDispatchEnabled) {
                     isVariationShownFired = true;
@@ -499,9 +572,19 @@ export class FlagApi {
                     if (isObject(whitelistedObject) && Object.keys(whitelistedObject).length > 0) {
                         // set the flag to true if the whitelisted object is not null and has some variations
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         shouldCheckForExperimentsRules = true;
                         rolloutVariationToReturn = whitelistedObject.variation;
+                        winningOutcome = winningFromCampaign('rollout', rule);
                         decision['isUserPartOfCampaign'] = true;
+                        // Log the rollout result (Forced user matched this rollout)
+                        logFlagSectionResult(serviceContainer, createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                            featureKey,
+                            success: true,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: [{ type: 'whitelisting', passed: true }],
+                        }));
                         // set the evaluated feature map with the rollout id, rollout key, and rollout variation id
                         evaluatedFeatureMap.set(featureKey, {
                             rolloutId: rule.getId(),
@@ -567,16 +650,41 @@ export class FlagApi {
                     });
                     break;
                 }
+                // Log the rollout result (Rollout rule did not match)
+                const rolloutSegments = getRulePreSegmentationDsl(rule);
+                const rolloutFailReasons = await buildSegTrafficReasons({ segmentPass: !!rolloutSegmentPass, segments: rolloutSegments }, context, serviceContainer);
+                // evaluateRule failed with empty/pass segments → forced-off or MEG (not traffic).
+                if (rolloutSegmentPass) {
+                    rolloutFailReasons.push({
+                        type: 'whitelisting',
+                        passed: false,
+                        note: 'forced-off or MEG',
+                    });
+                }
+                const rolloutRuleFailed = createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                    featureKey,
+                    success: false,
+                    campaignKey: rule.getKey(),
+                    ruleKey: rule.getRuleKey(),
+                    reasons: rolloutFailReasons,
+                });
+                logFlagSectionResult(serviceContainer, rolloutRuleFailed);
+                if (!isEnabled) {
+                    lastSectionFailure = rolloutRuleFailed;
+                }
                 continue; // if rule does not satisfy, then check for other ROLLOUT rules
             }
             if (rolloutRulesToEvaluate.length > 0) {
                 const passedRolloutCampaign = new CampaignModel().modelFromDictionary(rolloutRulesToEvaluate[0]);
                 const variation = evaluateTrafficAndGetVariation(serviceContainer, passedRolloutCampaign, context);
+                const rolloutSegments = getRulePreSegmentationDsl(passedRolloutCampaign);
                 if (isObject(variation) && Object.keys(variation).length > 0) {
                     isEnabled = true;
                     shouldCheckForExperimentsRules = true;
                     rolloutVariationToReturn = variation;
                     decision['isUserPartOfCampaign'] = true;
+                    lastSectionFailure = undefined;
+                    winningOutcome = winningFromCampaign('rollout', passedRolloutCampaign);
                     _updateIntegrationsDecisionObject(passedRolloutCampaign, variation, passedRulesInformation, decision);
                     if (shouldFireImpressionEvents) {
                         const payload = getTrackUserPayloadData(serviceContainer, EventEnum.VARIATION_SHOWN, passedRolloutCampaign.getId(), variation.getId(), context);
@@ -604,6 +712,23 @@ export class FlagApi {
                             }
                         }
                     }
+                    logFlagSectionResult(serviceContainer, createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                        featureKey,
+                        success: true,
+                        campaignKey: passedRolloutCampaign.getKey(),
+                        reasons: await buildSegTrafficReasons({ segmentPass: true, trafficPassed: true, segments: rolloutSegments }, context, serviceContainer),
+                    }));
+                }
+                else {
+                    const rolloutTrafficFailed = createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                        featureKey,
+                        success: false,
+                        campaignKey: passedRolloutCampaign.getKey(),
+                        ruleKey: passedRolloutCampaign.getRuleKey(),
+                        reasons: await buildSegTrafficReasons({ segmentPass: true, trafficPassed: false, segments: rolloutSegments }, context, serviceContainer),
+                    });
+                    lastSectionFailure = rolloutTrafficFailed;
+                    logFlagSectionResult(serviceContainer, rolloutTrafficFailed);
                 }
             }
         }
@@ -613,13 +738,27 @@ export class FlagApi {
                 .debug(buildMessage(DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT));
             shouldCheckForExperimentsRules = true;
         }
+        // No rollout rules in settings — one info line for QA, then experiments.
+        if (shouldCheckForExperimentsRules && rollOutRules.length === 0) {
+            logFlagSectionResult(serviceContainer, createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.ROLLOUT_RESULT, {
+                featureKey,
+                success: true,
+                reasons: [{ type: 'rolloutRules', passed: true, note: 'none configured' }],
+            }));
+        }
+        // AB + personalize rules — same section logging pattern as rollout (EXPERIMENT_RESULT / PERSONALIZE_RESULT).
         if (shouldCheckForExperimentsRules) {
             const experimentRulesToEvaluate = [];
             // if rollout rule is passed, get all ab and Personalize rules
             const experimentRules = getAllExperimentRules(feature);
             const megGroupWinnerCampaigns = new Map();
+            const sectionCodeForRule = (rule) => rule.getType() === CampaignTypeEnum.PERSONALIZE
+                ? FlagEvaluationReasonCodeEnum.PERSONALIZE_RESULT
+                : FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT;
+            const winningStageForRule = (rule) => rule.getType() === CampaignTypeEnum.PERSONALIZE ? 'personalize' : 'experiment';
             for (const rule of experimentRules) {
-                const { preSegmentationResult, whitelistedObject, updatedDecision, payload } = await evaluateRule(serviceContainer, feature, rule, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision);
+                const sectionCode = sectionCodeForRule(rule);
+                const { preSegmentationResult, whitelistedObject, updatedDecision, payload, segmentPass: experimentSegmentPass, } = await evaluateRule(serviceContainer, feature, rule, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision);
                 Object.assign(decision, updatedDecision);
                 if (payload && isImpressionDispatchEnabled) {
                     isVariationShownFired = true;
@@ -631,8 +770,18 @@ export class FlagApi {
                     }
                     else {
                         isEnabled = true;
+                        lastSectionFailure = undefined;
                         decision['isUserPartOfCampaign'] = true;
                         experimentVariationToReturn = whitelistedObject.variation;
+                        winningOutcome = winningFromCampaign(winningStageForRule(rule), rule);
+                        // QA section: forced user matched this experiment / personalize rule.
+                        logFlagSectionResult(serviceContainer, createFlagEvaluationReason(sectionCode, {
+                            featureKey,
+                            success: true,
+                            campaignKey: rule.getKey(),
+                            ruleKey: rule.getRuleKey(),
+                            reasons: [{ type: 'whitelisting', passed: true }],
+                        }));
                         Object.assign(passedRulesInformation, {
                             experimentId: rule.getId(),
                             experimentKey: rule.getKey(),
@@ -663,16 +812,44 @@ export class FlagApi {
                     }
                     break;
                 }
+                const experimentSegments = getRulePreSegmentationDsl(rule);
+                const experimentFailReasons = await buildSegTrafficReasons({ segmentPass: !!experimentSegmentPass, segments: experimentSegments }, context, serviceContainer);
+                // Segments passed but rule failed → often MEG (mutual exclusion group).
+                if (experimentSegmentPass) {
+                    experimentFailReasons.push(buildMegFailureReasonItem(serviceContainer.getSettings(), rule, megGroupWinnerCampaigns));
+                }
+                const experimentRuleFailed = createFlagEvaluationReason(sectionCode, {
+                    featureKey,
+                    success: false,
+                    campaignKey: rule.getKey(),
+                    ruleKey: rule.getRuleKey(),
+                    reasons: experimentFailReasons,
+                });
+                logFlagSectionResult(serviceContainer, experimentRuleFailed);
+                if (!isEnabled) {
+                    lastSectionFailure = experimentRuleFailed;
+                }
                 continue;
             }
             if (experimentRulesToEvaluate.length > 0) {
                 const campaign = new CampaignModel().modelFromDictionary(experimentRulesToEvaluate[0]);
                 const variation = evaluateTrafficAndGetVariation(serviceContainer, campaign, context);
+                const experimentSegments = getRulePreSegmentationDsl(campaign);
+                const matchedSectionCode = sectionCodeForRule(campaign);
                 if (isObject(variation) && Object.keys(variation).length > 0) {
                     isEnabled = true;
+                    lastSectionFailure = undefined;
                     decision['isUserPartOfCampaign'] = true;
                     experimentVariationToReturn = variation;
+                    winningOutcome = winningFromCampaign(winningStageForRule(campaign), campaign);
                     _updateIntegrationsDecisionObject(campaign, variation, passedRulesInformation, decision);
+                    logFlagSectionResult(serviceContainer, createFlagEvaluationReason(matchedSectionCode, {
+                        featureKey,
+                        success: true,
+                        campaignKey: campaign.getKey(),
+                        ruleKey: campaign.getRuleKey(),
+                        reasons: await buildSegTrafficReasons({ segmentPass: true, trafficPassed: true, segments: experimentSegments }, context, serviceContainer),
+                    }));
                     if (shouldFireImpressionEvents) {
                         const payload = getTrackUserPayloadData(serviceContainer, EventEnum.VARIATION_SHOWN, campaign.getId(), variation.getId(), context);
                         if (payload && isImpressionDispatchEnabled) {
@@ -700,12 +877,29 @@ export class FlagApi {
                         }
                     }
                 }
+                else if (!isEnabled) {
+                    const experimentTrafficFailed = createFlagEvaluationReason(matchedSectionCode, {
+                        featureKey,
+                        success: false,
+                        campaignKey: campaign.getKey(),
+                        ruleKey: campaign.getRuleKey(),
+                        reasons: await buildSegTrafficReasons({ segmentPass: true, trafficPassed: false, segments: experimentSegments }, context, serviceContainer),
+                    });
+                    lastSectionFailure = experimentTrafficFailed;
+                    logFlagSectionResult(serviceContainer, experimentTrafficFailed);
+                }
+            }
+            else if (experimentRules.length === 0) {
+                logFlagSectionResult(serviceContainer, createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.EXPERIMENT_RESULT, {
+                    featureKey,
+                    success: true,
+                    reasons: [{ type: 'experimentRules', passed: true, note: 'none configured' }],
+                }));
             }
         }
-        // If flag is enabled, store it in data
+        // Persist decision (skipped in QA — persistGetFlagDecision).
         if (isEnabled) {
-            // set storage data
-            new StorageDecorator().setDataInStorage({
+            persistGetFlagDecision(featureKey, {
                 featureKey,
                 featureId: feature.getId(),
                 context,
@@ -714,7 +908,7 @@ export class FlagApi {
             }, storageService, serviceContainer);
         }
         else {
-            new StorageDecorator().setDataInStorage({
+            persistGetFlagDecision(featureKey, {
                 featureKey,
                 context,
                 notInHoldoutId: notInHoldoutIds,
@@ -785,6 +979,8 @@ export class FlagApi {
         const variationModel = variationToReturn
             ? new VariationModel().modelFromDictionary(variationToReturn)
             : new VariationModel();
+        // Summary for logs + QA panel (sections above are the step-by-step detail).
+        logFlagEvaluationResult(serviceContainer, featureKey, isEnabled, context, variationModel, isEnabled ? undefined : lastSectionFailure, isEnabled ? winningOutcome : undefined);
         // Flush before prepareFlagForExposeResult so fetchFlags stashes payloads for exposeResult().
         // The stash runs before any network call, so skipping the await still attaches them.
         // getFlag/getFlags wait for the HTTP dispatch only when shouldWaitForTrackingCalls is set.
@@ -803,6 +999,50 @@ export class FlagApi {
     }
 }
 // Not PRIVATE methods but helper methods. If need be, move them to some util file to be reused by other API(s)
+/** Save getFlag outcome to client storage. No-op in QA mode or for QA-forced flags. */
+function persistGetFlagDecision(featureKey, data, storageService, serviceContainer) {
+    if (serviceContainer.isQaMode()) {
+        return;
+    }
+    if (isQaOverriddenFeature(featureKey)) {
+        return;
+    }
+    new StorageDecorator().setDataInStorage(data, storageService, serviceContainer);
+}
+/** Which rule stage won (rollout / experiment / personalize) for the final QA summary. */
+function winningFromCampaign(stage, campaign) {
+    return {
+        stage,
+        campaignKey: campaign.getKey(),
+        ruleKey: campaign.getRuleKey(),
+    };
+}
+/** One-line final result (enabled + variation, or disabled + last failure). Sent to QA panel in qaMode. */
+function logFlagEvaluationResult(serviceContainer, featureKey, isEnabled, context, variation, failureReason, winningOutcome) {
+    const variationKey = variation && typeof variation.getKey === 'function'
+        ? variation.getKey()
+        : undefined;
+    const reason = isEnabled
+        ? createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.EVALUATED, {
+            featureKey,
+            success: true,
+            ...(winningOutcome?.stage ? { winningStage: winningOutcome.stage } : {}),
+            ...(winningOutcome?.campaignKey ? { campaignKey: winningOutcome.campaignKey } : {}),
+            ...(winningOutcome?.ruleKey ? { ruleKey: winningOutcome.ruleKey } : {}),
+            ...(variationKey !== undefined && variationKey !== null ? { variationKey } : {}),
+        })
+        : createFlagEvaluationReason((failureReason && failureReason.code) || FlagEvaluationReasonCodeEnum.NO_WINNER, {
+            featureKey,
+            success: false,
+            failed_reason: failureReason ||
+                createFlagEvaluationReason(FlagEvaluationReasonCodeEnum.NO_WINNER, {
+                    featureKey,
+                    success: false,
+                    reasons: [],
+                }),
+        });
+    logFlagFinalEvaluationResult(serviceContainer, featureKey, isEnabled, context.getId(), reason);
+}
 function _updateIntegrationsDecisionObject(campaign, variation, passedRulesInformation, decision) {
     if (campaign.getType() === CampaignTypeEnum.ROLLOUT) {
         Object.assign(passedRulesInformation, {

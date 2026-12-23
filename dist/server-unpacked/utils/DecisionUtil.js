@@ -95,13 +95,14 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                         ruleType: _forceRuleTypeLabel(campaign),
                         campaignKey: _forceCampaignKey(campaign),
                     }));
-                    return [2 /*return*/, [false, null]];
+                    // Third value: campaign pre-seg was not the failure (forced off).
+                    return [2 /*return*/, [false, null, true]];
                 }
                 return [4 /*yield*/, _checkCampaignWhitelisting(campaign, context, serviceContainer)];
             case 3:
                 whitelistedVariation = _b.sent();
                 if (whitelistedVariation && Object.keys(whitelistedVariation).length > 0) {
-                    return [2 /*return*/, [true, whitelistedVariation]];
+                    return [2 /*return*/, [true, whitelistedVariation, true]];
                 }
                 return [3 /*break*/, 5];
             case 4:
@@ -124,17 +125,17 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                 if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB) {
                     // check if the campaign is the winner of the group
                     if (groupWinnerCampaignId === campaignId) {
-                        return [2 /*return*/, [true, null]];
+                        return [2 /*return*/, [true, null, true]];
                     }
                 }
                 else if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
                     // check if the campaign is the winner of the group
                     if (groupWinnerCampaignId === campaignId + '_' + campaign.getVariations()[0].getId()) {
-                        return [2 /*return*/, [true, null]];
+                        return [2 /*return*/, [true, null, true]];
                     }
                 }
                 // as group is already evaluated, no need to check again, return false directly
-                return [2 /*return*/, [false, null]];
+                return [2 /*return*/, [false, null, true]];
             case 6:
                 if (!groupId) return [3 /*break*/, 8];
                 return [4 /*yield*/, new StorageDecorator_1.StorageDecorator().getFeatureFromStorage("".concat(constants_1.Constants.META_MEG_KEY).concat(groupId), context, storageService, serviceContainer)];
@@ -150,16 +151,16 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                         if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
                             if (storedData.experimentVariationId === campaign.getVariations()[0].getId()) {
                                 // if personalise then check if the reqeusted variation is the winner
-                                return [2 /*return*/, [true, null]];
+                                return [2 /*return*/, [true, null, true]];
                             }
                             else {
                                 // if requested variation is not the winner then set the winner campaign in the map and return
                                 megGroupWinnerCampaigns.set(groupId, storedData.experimentId + '_' + storedData.experimentVariationId);
-                                return [2 /*return*/, [false, null]];
+                                return [2 /*return*/, [false, null, true]];
                             }
                         }
                         else {
-                            return [2 /*return*/, [true, null]];
+                            return [2 /*return*/, [true, null, true]];
                         }
                     }
                     if (storedData.experimentVariationId != -1) {
@@ -168,7 +169,7 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                     else {
                         megGroupWinnerCampaigns.set(groupId, storedData.experimentId);
                     }
-                    return [2 /*return*/, [false, null]];
+                    return [2 /*return*/, [false, null, true]];
                 }
                 _b.label = 8;
             case 8: return [4 /*yield*/, new CampaignDecisionService_1.CampaignDecisionService().getPreSegmentationDecision(campaign, context, serviceContainer)];
@@ -180,16 +181,16 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                 winnerCampaign = _b.sent();
                 if (winnerCampaign && winnerCampaign.id === campaignId) {
                     if (winnerCampaign.type === CampaignTypeEnum_1.CampaignTypeEnum.AB) {
-                        return [2 /*return*/, [true, null]];
+                        return [2 /*return*/, [true, null, true]];
                     }
                     else {
                         // if personalise then check if the reqeusted variation is the winner
                         if (winnerCampaign.variations[0].id === campaign.getVariations()[0].getId()) {
-                            return [2 /*return*/, [true, null]];
+                            return [2 /*return*/, [true, null, true]];
                         }
                         else {
                             megGroupWinnerCampaigns.set(groupId, winnerCampaign.id + '_' + winnerCampaign.variations[0].id);
-                            return [2 /*return*/, [false, null]];
+                            return [2 /*return*/, [false, null, true]];
                         }
                     }
                 }
@@ -200,11 +201,11 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                     else {
                         megGroupWinnerCampaigns.set(groupId, winnerCampaign.id + '_' + winnerCampaign.variations[0].id);
                     }
-                    return [2 /*return*/, [false, null]];
+                    return [2 /*return*/, [false, null, true]];
                 }
                 megGroupWinnerCampaigns.set(groupId, -1);
-                return [2 /*return*/, [false, null]];
-            case 11: return [2 /*return*/, [isPreSegmentationPassed, null]];
+                return [2 /*return*/, [false, null, true]];
+            case 11: return [2 /*return*/, [isPreSegmentationPassed, null, isPreSegmentationPassed]];
         }
     });
 }); };

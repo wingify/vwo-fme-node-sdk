@@ -341,11 +341,11 @@ function getTrackUserPayloadData(serviceContainer, eventName, campaignId, variat
     if (ipAddress) {
         properties.d.visitor.props.ip = ipAddress;
     }
-    serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.IMPRESSION_FOR_TRACK_USER, {
+    serviceContainer.getLogManager().debugLog('IMPRESSION_FOR_TRACK_USER', {
         accountId: serviceContainer.getSettingsService().accountId.toString(),
         userId: userId,
         campaignId: campaignId,
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     return properties;
 }
 /**
@@ -375,11 +375,11 @@ function getTrackGoalPayloadData(serviceContainer, eventName, eventProperties, c
             properties.d.event.props[prop] = eventProperties[prop];
         }
     }
-    serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.IMPRESSION_FOR_TRACK_GOAL, {
+    serviceContainer.getLogManager().debugLog('IMPRESSION_FOR_TRACK_GOAL', {
         eventName: eventName,
         accountId: serviceContainer.getSettingsService().accountId.toString(),
         userId: context.getId(),
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     return properties;
 }
 /**
@@ -407,11 +407,11 @@ function getAttributePayloadData(serviceContainer, eventName, attributes, contex
         var _b = _a[_i], key = _b[0], value = _b[1];
         properties.d.visitor.props[key] = value;
     }
-    serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.IMPRESSION_FOR_SYNC_VISITOR_PROP, {
+    serviceContainer.getLogManager().debugLog('IMPRESSION_FOR_SYNC_VISITOR_PROP', {
         eventName: eventName,
         accountId: serviceContainer.getSettingsService().accountId.toString(),
         userId: context.getId(),
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     return properties;
 }
 /**
@@ -438,10 +438,10 @@ function getTrackingUsagePayloadData(serviceContainer, context) {
         properties.d.msgId = "".concat(context.getUuid(), "-").concat((0, FunctionUtil_1.getCurrentUnixTimestampInMillis)());
         properties.d.visId = context.getUuid();
     }
-    serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.IMPRESSION_FOR_TRACKING_USAGE, {
+    serviceContainer.getLogManager().debugLog('IMPRESSION_FOR_TRACKING_USAGE', {
         accountId: serviceContainer.getSettingsService().accountId.toString(),
         userId: userId,
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     return properties;
 }
 /**
@@ -517,13 +517,21 @@ function sendPostApiRequest(serviceContainer_1, properties_1, payload_1, userId_
                                 // send debug event
                                 (0, DebuggerServiceUtil_1.sendDebugEventToWingify)(serviceContainer, debugEventProps);
                             }
-                            serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.NETWORK_CALL_SUCCESS, {
+                            var successLogMetadata = {
+                                uuid: payload.d.visId,
+                                sId: (0, DataTypeUtil_1.isNumber)(payload.d.sessionId) ? payload.d.sessionId : undefined,
+                            };
+                            // Debugger, log, and ping calls never set apiName, so an stays off
+                            if ((0, DataTypeUtil_1.isString)(apiName)) {
+                                successLogMetadata.an = apiName;
+                            }
+                            serviceContainer.getLogManager().infoLog('NETWORK_CALL_SUCCESS', {
                                 event: properties.en,
                                 endPoint: UrlEnum_1.UrlEnum.EVENTS,
                                 accountId: serviceContainer.getSettingsService().accountId.toString(),
                                 userId: userId,
                                 uuid: payload.d.visId,
-                            }));
+                            }, successLogMetadata);
                         })
                             .catch(function (err) {
                             var debugEventProps = createNetWorkAndRetryDebugEvent(err, payload, apiName, extraDataForMessage);
@@ -646,7 +654,7 @@ function getDebuggerEventPayload(settingsService, eventProps) {
     var uuid;
     var accountId = settingsService.accountId.toString();
     var sdkKey = settingsService.sdkKey;
-    // generate uuid if not present
+    // Logs with no user use accountId_sdkKey as the name and accountId as the namespace.
     if (!eventProps.uuid) {
         uuid = (0, UuidUtil_1.getUUID)(accountId + '_' + sdkKey, accountId);
         eventProps.uuid = uuid;
@@ -664,10 +672,7 @@ function getDebuggerEventPayload(settingsService, eventProps) {
     else {
         eventProps.sId = properties.d.sessionId;
     }
-    // add a safety check for apiName
-    if (!eventProps.an) {
-        eventProps.an = EventEnum_1.EventEnum.DEBUGGER_EVENT;
-    }
+    // Leave an unset when the caller did not pass one. No fallback event name.
     // add all debugger props inside vwoMeta
     properties.d.event.props.vwoMeta = __assign(__assign({}, eventProps), { a: settingsService.accountId.toString(), product: constants_1.Constants.PRODUCT_NAME, sn: SDKMetaUtil_1.SDKMetaUtil.getInstance().getSdkName(), sv: SDKMetaUtil_1.SDKMetaUtil.getInstance().getVersion(), 'src-v': constants_1.Constants.SDK_NAME + '-' + constants_1.Constants.SDK_VERSION, eventId: (0, UuidUtil_1.getRandomUUID)(settingsService.sdkKey) });
     return properties;

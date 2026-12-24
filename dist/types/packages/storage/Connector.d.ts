@@ -25,8 +25,8 @@ export interface ISettingsData {
 export declare abstract class Connector {
   protected ttl?: number;
   protected alwaysUseCachedSettings?: boolean;
-  abstract set(data: dynamic): void | Promise<dynamic>;
-  abstract get(featureKey: string, userId: string): this | Promise<dynamic>;
+  abstract set(data: dynamic, userUuid?: string): void | Promise<dynamic>;
+  abstract get(featureKey: string, userId: string, userUuid?: string): this | Promise<dynamic>;
   getSettings?(accountId: number, sdkKey: string): Promise<ISettingsData>;
   setSettings?(data: ISettingsData): Promise<void>;
   removeStoredDecisionData?(featureKey: string | null, userId: string): void | Promise<void>;

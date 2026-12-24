@@ -20,8 +20,6 @@ var XMLUtil_1 = require("../../../utils/XMLUtil");
 var PromiseUtil_1 = require("../../../utils/PromiseUtil");
 var ResponseModel_1 = require("../models/ResponseModel");
 var FunctionUtil_1 = require("../../../utils/FunctionUtil");
-var LogMessageUtil_1 = require("../../../utils/LogMessageUtil");
-var log_messages_1 = require("../../../enums/log-messages");
 var DataTypeUtil_1 = require("../../../utils/DataTypeUtil");
 var NetworkTransportModeEnum_1 = require("../../../enums/NetworkTransportModeEnum");
 var EventEnum_1 = require("../../../enums/EventEnum");
@@ -72,10 +70,10 @@ var NetworkBrowserClient = /** @class */ (function () {
             typeof navigator.sendBeacon === 'function') {
             var responseModel = new ResponseModel_1.ResponseModel();
             try {
-                this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+                this.logManager.debugLog('USING_API_WITH_PROCESS', {
                     api: NetworkTransportModeEnum_1.NetworkTransportModeEnum.SEND_BEACON,
                     process: 'undefined',
-                }));
+                }, {});
                 var networkOptions = requestModel.getOptions();
                 var url = "".concat(networkOptions.scheme, "://").concat(networkOptions.hostname).concat(networkOptions.path);
                 if (networkOptions.port) {
@@ -109,10 +107,10 @@ var NetworkBrowserClient = /** @class */ (function () {
             }
         }
         else {
-            this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+            this.logManager.debugLog('USING_API_WITH_PROCESS', {
                 api: NetworkTransportModeEnum_1.NetworkTransportModeEnum.XHR,
                 process: 'undefined',
-            }));
+            }, {});
             // if networkTransportMode is not SEND_BEACON, fallback to XHR
             return this.POST_XHR(requestModel);
         }

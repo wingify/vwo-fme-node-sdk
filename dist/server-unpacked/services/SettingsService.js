@@ -53,9 +53,7 @@ var PromiseUtil_1 = require("../utils/PromiseUtil");
 var constants_1 = require("../constants");
 var Url_1 = require("../constants/Url");
 var HttpMethodEnum_1 = require("../enums/HttpMethodEnum");
-var log_messages_1 = require("../enums/log-messages");
 var SettingsSchemaValidation_1 = require("../models/schemas/SettingsSchemaValidation");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 var NetworkUtil_1 = require("../utils/NetworkUtil");
 var DebuggerServiceUtil_1 = require("../utils/DebuggerServiceUtil");
 var FunctionUtil_1 = require("../utils/FunctionUtil");
@@ -164,9 +162,9 @@ var SettingsService = /** @class */ (function () {
         // if (this.expiry > 0) {
         //   this.setSettingsExpiry();
         // }
-        this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.SERVICE_INITIALIZED, {
+        this.logManager.debugLog('SERVICE_INITIALIZED', {
             service: constants_1.Constants.SETTINGS_MANAGER_NAME,
-        }));
+        }, {});
     }
     /**
      * Injects the service container into the settings service.
@@ -282,12 +280,12 @@ var SettingsService = /** @class */ (function () {
                     case 2:
                         cachedSettings = _a.sent();
                         if (!(cachedSettings && !(0, DataTypeUtil_1.isEmptyObject)(cachedSettings))) return [3 /*break*/, 3];
-                        this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_FETCH_FROM_CACHE));
+                        this.logManager.infoLog('SETTINGS_FETCH_FROM_CACHE', {}, {});
                         deferredObject.resolve(cachedSettings);
                         return [3 /*break*/, 8];
                     case 3:
                         // if no cached settings are found, fetch fresh settings from server
-                        this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_CACHE_MISS));
+                        this.logManager.infoLog('SETTINGS_CACHE_MISS', {}, {});
                         return [4 /*yield*/, this.fetchSettings()];
                     case 4:
                         freshSettings = _a.sent();
@@ -298,7 +296,7 @@ var SettingsService = /** @class */ (function () {
                         this.isSettingsValid = new SettingsSchemaValidation_1.SettingsSchema().isSettingsValid(normalizedSettings);
                         if (!this.isSettingsValid) return [3 /*break*/, 7];
                         // if settings are valid, set the settings in storage
-                        this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_FETCH_SUCCESS));
+                        this.logManager.infoLog('SETTINGS_FETCH_SUCCESS', {}, {});
                         return [4 /*yield*/, storageService.setSettingsInStorage(this.accountId, this.sdkKey, normalizedSettings)];
                     case 6:
                         _a.sent();
@@ -317,7 +315,7 @@ var SettingsService = /** @class */ (function () {
                         normalizedSettings = _a.sent();
                         this.isSettingsValid = new SettingsSchemaValidation_1.SettingsSchema().isSettingsValid(normalizedSettings);
                         if (this.isSettingsValid) {
-                            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_FETCH_SUCCESS));
+                            this.logManager.infoLog('SETTINGS_FETCH_SUCCESS', {}, {});
                             deferredObject.resolve(normalizedSettings);
                         }
                         else {

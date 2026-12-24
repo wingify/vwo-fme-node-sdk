@@ -38,6 +38,7 @@ export declare class SettingsModel {
   private holdouts?;
   private devMode?;
   private isMAU?;
+  private troubleshootingConfiguration?;
   private retiredFlagKeys?;
   constructor(settings: SettingsModel);
   getFeatures(): Array<FeatureModel>;
@@ -55,6 +56,26 @@ export declare class SettingsModel {
   getHoldouts(): Array<HoldoutModel>;
   getDevMode(): boolean;
   getIsTrackingUsageEnabled(): boolean;
+  /**
+   * Gets the troubleshooting configuration from settings.
+   *
+   * @returns {object | undefined} The troubleshooting config object or undefined if not present
+   */
+  getTroubleshootingConfig():
+    | {
+        isEnabled?: boolean | null;
+        enabledAt?: number | string | null;
+        userIds?: string[] | null;
+      }
+    | undefined;
+  /**
+   * Checks if troubleshooting mode is enabled in settings.
+   * The server turns the mode on with isEnabled. enabledAt records when that happened
+   * and does not expire the mode. userIds only filters who is uploaded.
+   *
+   * @returns {boolean} True when isEnabled is strictly true
+   */
+  isTroubleshootingEnabled(): boolean;
   /**
    * Gets the retired flags mapping containing flag keys and their associated events.
    * Returns an empty object if no retired flags are configured.

@@ -452,7 +452,7 @@ export class SegmentOperandEvaluator {
     const tagValue = this.getTagValueForOperandType(context, operandType);
 
     if (tagValue === null) {
-      this.logMissingContextError(operandType);
+      this.logMissingContextError(operandType, context);
       return false;
     }
 
@@ -521,20 +521,26 @@ export class SegmentOperandEvaluator {
   }
 
   /**
-   * Logs appropriate error message for missing context.
+   * Logs a message when segmentation cannot run because context is missing a required field.
    * @param {SegmentOperatorValueEnum} operandType - The type of operand.
+   * @param {ContextModel} context - The user context being evaluated.
    */
-  logMissingContextError(operandType: SegmentOperatorValueEnum): void {
+  logMissingContextError(operandType: SegmentOperatorValueEnum, context: ContextModel): void {
+    const eventMetadata = {
+      uuid: context.getUuid(),
+      sId: context.getSessionId(),
+    };
+
     if (operandType === SegmentOperatorValueEnum.IP) {
-      this.serviceContainer.getLogManager().info('To evaluate IP segmentation, please provide ipAddress in context');
+      this.serviceContainer.getLogManager().infoLog('MISSING_IP_ADDRESS_FOR_SEGMENTATION', {}, eventMetadata);
     } else if (operandType === SegmentOperatorValueEnum.BROWSER_VERSION) {
       this.serviceContainer
         .getLogManager()
-        .info('To evaluate browser version segmentation, please provide userAgent in context');
+        .infoLog('MISSING_USER_AGENT_FOR_BROWSER_VERSION_SEGMENTATION', {}, eventMetadata);
     } else {
       this.serviceContainer
         .getLogManager()
-        .info('To evaluate OS version segmentation, please provide userAgent in context');
+        .infoLog('MISSING_USER_AGENT_FOR_OS_VERSION_SEGMENTATION', {}, eventMetadata);
     }
   }
 

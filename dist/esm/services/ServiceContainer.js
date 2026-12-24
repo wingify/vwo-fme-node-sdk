@@ -20,8 +20,6 @@ import PanicModeForcedRefreshControlService from './PanicModeForcedRefreshContro
 import { getBatchScopedSegmentationManager } from './GetFlagsBatchContext.js';
 import { InternalEventsThrottleService } from './InternalEventsThrottleService.js';
 import { DEFAULT_EVENT_DISPATCH_POLICY } from '../utils/EventDispatchPolicyUtil.js';
-import { InfoLogMessagesEnum } from '../enums/log-messages/index.js';
-import { buildMessage } from '../utils/LogMessageUtil.js';
 /**
  * ServiceContainer is a class that contains all the services that are used in the SDK.
  */
@@ -46,7 +44,7 @@ export class ServiceContainer {
             if (this.BatchEventsQueue) {
                 const discardedCount = this.BatchEventsQueue.discardQueuedEvents();
                 if (discardedCount > 0 && this.logManager) {
-                    this.logManager.info(buildMessage(InfoLogMessagesEnum.EVENTS_DISCARDED_DUE_TO_PANIC_MODE, { count: discardedCount }));
+                    this.logManager.infoLog('EVENTS_DISCARDED_DUE_TO_PANIC_MODE', { count: discardedCount }, {});
                 }
             }
             // Same panic-on listener also updates the client status to SDK_TURNED_OFF.

@@ -34,9 +34,7 @@ exports.assignRangeValuesMEG = assignRangeValuesMEG;
  */
 var constants_1 = require("../constants");
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
-var log_messages_1 = require("../enums/log-messages");
 var VariationModel_1 = require("../models/campaign/VariationModel");
-var LogMessageUtil_1 = require("./LogMessageUtil");
 /**
  * Log label for rule-type messages (rollout / personalize / experiment).
  * @param {CampaignModel} campaign - Campaign being evaluated
@@ -71,14 +69,14 @@ function setVariationAllocation(campaign, logManager) {
             var stepFactor = assignRangeValues(variation, currentAllocation_1);
             currentAllocation_1 += stepFactor;
             // Log the range allocation for debugging
-            logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
+            logManager.infoLog('VARIATION_RANGE_ALLOCATION', {
                 variationKey: variation.getKey(),
                 ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getKey(),
                 variationWeight: variation.getWeight(),
                 startRange: variation.getStartRangeVariation(),
                 endRange: variation.getEndRangeVariation(),
-            }));
+            }, {});
         });
     }
 }
@@ -425,14 +423,14 @@ function _handleRolloutCampaign(campaign, logManager) {
         var endRange = campaign.getVariations()[i].getWeight() * 100;
         variation.setStartRange(1);
         variation.setEndRange(endRange);
-        logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
+        logManager.infoLog('VARIATION_RANGE_ALLOCATION', {
             variationKey: variation.getKey(),
             ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getKey(),
             variationWeight: variation.getWeight(),
             startRange: 1,
             endRange: endRange,
-        }));
+        }, {});
     }
 }
 //# sourceMappingURL=CampaignUtil.js.map

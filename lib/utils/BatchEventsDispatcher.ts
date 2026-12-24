@@ -18,8 +18,6 @@ import { RequestModel, ResponseModel } from '../packages/network-layer';
 import { HttpMethodEnum } from '../enums/HttpMethodEnum';
 import { UrlEnum } from '../enums/UrlEnum';
 import { LogManager } from '../packages/logger';
-import { buildMessage } from '../utils/LogMessageUtil';
-import { InfoLogMessagesEnum } from '../enums/log-messages';
 import { dynamic } from '../types/Common';
 import { isString } from '../utils/DataTypeUtil';
 import { Deferred } from './PromiseUtil';
@@ -181,7 +179,7 @@ export class BatchEventsDispatcher {
     }
 
     if (error) {
-      logManager.info(buildMessage(InfoLogMessagesEnum.IMPRESSION_BATCH_FAILED));
+      logManager.infoLog('IMPRESSION_BATCH_FAILED', {}, {});
       logManager.errorLog(
         'NETWORK_CALL_FAILED',
         {
@@ -197,11 +195,13 @@ export class BatchEventsDispatcher {
     const statusCode = res?.getStatusCode();
 
     if (statusCode === 200) {
-      logManager.info(
-        buildMessage(InfoLogMessagesEnum.IMPRESSION_BATCH_SUCCESS, {
+      logManager.infoLog(
+        'IMPRESSION_BATCH_SUCCESS',
+        {
           accountId,
           endPoint,
-        }),
+        },
+        {},
       );
       callback(null, payload);
       return { status: 'success', events: payload };

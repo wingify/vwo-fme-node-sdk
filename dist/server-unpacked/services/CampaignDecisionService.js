@@ -55,11 +55,9 @@ exports.CampaignDecisionService = void 0;
 var decision_maker_1 = require("../packages/decision-maker");
 var constants_1 = require("../constants");
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
-var log_messages_1 = require("../enums/log-messages");
 var ContextModel_1 = require("../models/user/ContextModel");
 var CampaignUtil_1 = require("../utils/CampaignUtil");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 var CampaignDecisionService = /** @class */ (function () {
     function CampaignDecisionService() {
     }
@@ -91,14 +89,14 @@ var CampaignDecisionService = /** @class */ (function () {
         var valueAssignedToUser = new decision_maker_1.DecisionMaker().getBucketValueForUser(bucketKey);
         // check if user is part of campaign
         var isUserPart = valueAssignedToUser !== 0 && valueAssignedToUser <= trafficAllocation;
-        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_PART_OF_CAMPAIGN, {
+        serviceContainer.getLogManager().infoLog('USER_PART_OF_CAMPAIGN', {
             userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
             notPart: isUserPart ? '' : 'not',
             ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                 ? campaign.getKey()
                 : campaign.getName() + '_' + campaign.getRuleKey(),
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
         return isUserPart;
     };
     /**
@@ -150,14 +148,14 @@ var CampaignDecisionService = /** @class */ (function () {
         // get hash value
         var hashValue = new decision_maker_1.DecisionMaker().generateHashValue(bucketKey);
         var bucketValue = new decision_maker_1.DecisionMaker().generateBucketValue(hashValue, constants_1.Constants.MAX_TRAFFIC_VALUE, multiplier);
-        serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USER_BUCKET_TO_VARIATION, {
+        serviceContainer.getLogManager().debugLog('USER_BUCKET_TO_VARIATION', {
             userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
             ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: campaign.getKey(),
             percentTraffic: percentTraffic,
             bucketValue: bucketValue,
             hashValue: hashValue,
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
         return this.getVariation(campaign.getVariations(), bucketValue);
     };
     /**
@@ -183,13 +181,13 @@ var CampaignDecisionService = /** @class */ (function () {
                             segments = campaign.getSegments();
                         }
                         if (!((0, DataTypeUtil_1.isObject)(segments) && !Object.keys(segments).length)) return [3 /*break*/, 1];
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_SKIP, {
+                        serviceContainer.getLogManager().infoLog('SEGMENTATION_SKIP', {
                             userId: context.getId(),
                             ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                                 ? campaign.getKey()
                                 : campaign.getName() + '_' + campaign.getRuleKey(),
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                         return [2 /*return*/, true];
                     case 1: return [4 /*yield*/, serviceContainer
@@ -198,24 +196,24 @@ var CampaignDecisionService = /** @class */ (function () {
                     case 2:
                         preSegmentationResult = _a.sent();
                         if (!preSegmentationResult) {
-                            serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_STATUS, {
+                            serviceContainer.getLogManager().infoLog('SEGMENTATION_STATUS', {
                                 userId: context.getId(),
                                 ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                                 campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                                     ? campaign.getKey()
                                     : campaign.getName() + '_' + campaign.getRuleKey(),
                                 status: 'failed',
-                            }));
+                            }, { uuid: context.getUuid(), sId: context.getSessionId() });
                             return [2 /*return*/, false];
                         }
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_STATUS, {
+                        serviceContainer.getLogManager().infoLog('SEGMENTATION_STATUS', {
                             userId: context.getId(),
                             ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                                 ? campaign.getKey()
                                 : campaign.getName() + '_' + campaign.getRuleKey(),
                             status: 'passed',
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                         return [2 /*return*/, true];
                 }

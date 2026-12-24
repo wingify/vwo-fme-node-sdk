@@ -18,7 +18,7 @@ import { HttpMethodEnum } from '../enums/HttpMethodEnum';
 import { getFormattedErrorMessage } from './FunctionUtil';
 import { LogManager } from '../packages/logger';
 import { buildMessage } from './LogMessageUtil';
-import { DebugLogMessagesEnum, ErrorLogMessagesEnum } from '../enums/log-messages';
+import { ErrorLogMessagesEnum } from '../enums/log-messages';
 import { EventEnum } from '../enums/EventEnum';
 import { ResponseModel } from '../packages/network-layer/models/ResponseModel';
 import { RequestModel } from '../packages/network-layer/models/RequestModel';
@@ -46,11 +46,13 @@ async function getFetch(logManager: LogManager): Promise<typeof fetch> {
   fetchPromise = (async () => {
     // Check if fetch is available globally (Node.js 18+, browsers, etc.)
     if (typeof fetch !== 'undefined') {
-      logManager.debug(
-        buildMessage(DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+      logManager.debugLog(
+        'USING_API_WITH_PROCESS',
+        {
           api: 'Global fetch',
           process: typeof process === 'undefined' ? 'undefined' : 'defined',
-        }),
+        },
+        {},
       );
       cachedFetch = fetch;
       return fetch;
@@ -58,11 +60,13 @@ async function getFetch(logManager: LogManager): Promise<typeof fetch> {
 
     // Fallback to node-fetch for older Node.js versions
     try {
-      logManager.debug(
-        buildMessage(DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+      logManager.debugLog(
+        'USING_API_WITH_PROCESS',
+        {
           api: 'Node-fetch',
           process: typeof process === 'undefined' ? 'undefined' : 'defined',
-        }),
+        },
+        {},
       );
       // Use dynamic import with a constructed string to prevent webpack from statically analyzing it
       // This ensures node-fetch is only loaded at runtime if needed

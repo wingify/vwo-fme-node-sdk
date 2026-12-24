@@ -49,6 +49,14 @@ export declare class BrowserStorageConnector extends Connector {
    */
   constructor(options: ClientStorageOptions, defaultStorageKey: string, logManager: LogManager);
   /**
+   * Builds log metadata for a storage read or write.
+   * The uuid is included only when the caller resolved one.
+   *
+   * @param userUuid - The uuid of the user whose decision was stored or read.
+   * @returns Metadata with uuid when present, otherwise an empty object.
+   */
+  private buildStorageLogMetadata;
+  /**
    * Retrieves all stored data from the storage
    * @private
    * @returns {Record<string, StorageData>} Object containing all stored data
@@ -66,7 +74,7 @@ export declare class BrowserStorageConnector extends Connector {
    * @param {StorageData} data - The data to be stored, containing feature flag or experiment information
    * @returns {Promise<void>} A promise that resolves when the data is successfully stored
    */
-  set(data: StorageData): Promise<void>;
+  set(data: StorageData, userUuid?: string): Promise<void>;
   /**
    * Retrieves stored feature flag or experiment data for a specific user
    * @public
@@ -74,7 +82,7 @@ export declare class BrowserStorageConnector extends Connector {
    * @param {string} userId - The ID of the user
    * @returns {Promise<StorageData | Record<string, any>>} A promise that resolves to the stored data or {} if not found
    */
-  get(featureKey: string, userId: string): Promise<StorageData | Record<string, any>>;
+  get(featureKey: string, userId: string, userUuid?: string): Promise<StorageData | Record<string, any>>;
   /**
    * Gets the settings from storage with TTL check and validates sdkKey and accountId
    * @public

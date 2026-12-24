@@ -55,8 +55,6 @@ exports.BatchEventsDispatcher = void 0;
 var network_layer_1 = require("../packages/network-layer");
 var HttpMethodEnum_1 = require("../enums/HttpMethodEnum");
 var UrlEnum_1 = require("../enums/UrlEnum");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
-var log_messages_1 = require("../enums/log-messages");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var PromiseUtil_1 = require("./PromiseUtil");
 var FunctionUtil_1 = require("./FunctionUtil");
@@ -173,7 +171,7 @@ var BatchEventsDispatcher = /** @class */ (function () {
             }
         }
         if (error) {
-            logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.IMPRESSION_BATCH_FAILED));
+            logManager.infoLog('IMPRESSION_BATCH_FAILED', {}, {});
             logManager.errorLog('NETWORK_CALL_FAILED', {
                 method: HttpMethodEnum_1.HttpMethodEnum.POST,
                 err: error.message,
@@ -183,10 +181,10 @@ var BatchEventsDispatcher = /** @class */ (function () {
         }
         var statusCode = res === null || res === void 0 ? void 0 : res.getStatusCode();
         if (statusCode === 200) {
-            logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.IMPRESSION_BATCH_SUCCESS, {
+            logManager.infoLog('IMPRESSION_BATCH_SUCCESS', {
                 accountId: accountId,
                 endPoint: endPoint,
-            }));
+            }, {});
             callback(null, payload);
             return { status: 'success', events: payload };
         }

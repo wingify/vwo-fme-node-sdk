@@ -15,12 +15,10 @@
  */
 import { Constants } from '../constants';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum';
-import { InfoLogMessagesEnum } from '../enums/log-messages';
 import { CampaignModel } from '../models/campaign/CampaignModel';
 import { VariationModel } from '../models/campaign/VariationModel';
 import { SettingsModel } from '../models/settings/SettingsModel';
 import { LogManager } from '../packages/logger';
-import { buildMessage } from './LogMessageUtil';
 import { FeatureModel } from '../models/campaign/FeatureModel';
 
 /**
@@ -57,15 +55,17 @@ export function setVariationAllocation(campaign: CampaignModel, logManager: LogM
       const stepFactor = assignRangeValues(variation, currentAllocation);
       currentAllocation += stepFactor;
       // Log the range allocation for debugging
-      logManager.info(
-        buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
+      logManager.infoLog(
+        'VARIATION_RANGE_ALLOCATION',
+        {
           variationKey: variation.getKey(),
           ruleType: getRuleTypeLabel(campaign),
           campaignKey: campaign.getKey(),
           variationWeight: variation.getWeight(),
           startRange: variation.getStartRangeVariation(),
           endRange: variation.getEndRangeVariation(),
-        }),
+        },
+        {},
       );
     });
   }
@@ -444,15 +444,17 @@ function _handleRolloutCampaign(campaign: CampaignModel, logManager: LogManager)
     variation.setStartRange(1);
     variation.setEndRange(endRange);
 
-    logManager.info(
-      buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
+    logManager.infoLog(
+      'VARIATION_RANGE_ALLOCATION',
+      {
         variationKey: variation.getKey(),
         ruleType: getRuleTypeLabel(campaign),
         campaignKey: campaign.getKey(),
         variationWeight: variation.getWeight(),
         startRange: 1,
         endRange,
-      }),
+      },
+      {},
     );
   }
 }

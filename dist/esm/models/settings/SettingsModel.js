@@ -73,6 +73,10 @@ export class SettingsModel {
                 this.holdouts.push(new HoldoutModel().modelFromDictionary(holdout));
             });
         }
+        // Parse troubleshooting configuration if present in settings
+        if (settings.troubleshooting) {
+            this.troubleshootingConfiguration = settings.troubleshooting;
+        }
         // Initialize retired flags mapping when settings provide an object map (flag key → event names)
         if (isObject(settings.retiredFlagKeys)) {
             this.retiredFlagKeys = settings.retiredFlagKeys;
@@ -123,6 +127,24 @@ export class SettingsModel {
     }
     getIsTrackingUsageEnabled() {
         return this.isMAU === true;
+    }
+    /**
+     * Gets the troubleshooting configuration from settings.
+     *
+     * @returns {object | undefined} The troubleshooting config object or undefined if not present
+     */
+    getTroubleshootingConfig() {
+        return this.troubleshootingConfiguration;
+    }
+    /**
+     * Checks if troubleshooting mode is enabled in settings.
+     * The server turns the mode on with isEnabled. enabledAt records when that happened
+     * and does not expire the mode. userIds only filters who is uploaded.
+     *
+     * @returns {boolean} True when isEnabled is strictly true
+     */
+    isTroubleshootingEnabled() {
+        return this.troubleshootingConfiguration?.isEnabled === true;
     }
     /**
      * Gets the retired flags mapping containing flag keys and their associated events.

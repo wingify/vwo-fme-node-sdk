@@ -2,7 +2,7 @@ import { Flag, FlagApi } from './api/GetFlag.js';
 import { GetFlagsApi, resolveFlagKeys } from './api/GetFlags.js';
 import { SetAttributeApi } from './api/SetAttribute.js';
 import { TrackApi } from './api/TrackEvent.js';
-import { DebugLogMessagesEnum, InfoLogMessagesEnum, ErrorLogMessagesEnum } from './enums/log-messages/index.js';
+import { ErrorLogMessagesEnum } from './enums/log-messages/index.js';
 import { SettingsSchema } from './models/schemas/SettingsSchemaValidation.js';
 import { ContextModel } from './models/user/ContextModel.js';
 import { getType, isObject, isString, isBoolean, isNumber } from './utils/DataTypeUtil.js';
@@ -28,7 +28,6 @@ import { featureHasPulseSurveyPreSegmentation, getVwoUuidFromCookie, resolvePuls
 import { shouldSkipUserApiDueToConsent } from './utils/ConsentUtil.js';
 import { ServiceContainerRegistry } from './services/ServiceContainerRegistry.js';
 import { sendPanicCollectHeartbeatRequest } from './utils/NetworkUtil.js';
-import { EventEnum } from './enums/EventEnum.js';
 import { SettingsControlApplyMode } from './services/PanicModeForcedRefreshControlService.js';
 import { notifySdkStatus } from './models/SdkStatus.js';
 import { SdkStatusCodeEnum } from './enums/SdkStatusCodeEnum.js';
@@ -56,7 +55,7 @@ export class WingifyClient {
             this.isSettingsValid = new SettingsSchema().isSettingsValid(normalizedSettings);
             this.isAliasingEnabled = options.isAliasingEnabled || false;
             if (this.isSettingsValid && !this.serviceContainer.getSettingsService().isSettingsProvidedInInit) {
-                this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SETTINGS_FETCH_SUCCESS));
+                this.serviceContainer.getLogManager().infoLog('SETTINGS_FETCH_SUCCESS', {}, {});
             }
             else if (!this.isSettingsValid && this.options.settings) {
                 this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: ApiEnum.INIT });
@@ -92,7 +91,7 @@ export class WingifyClient {
                 this.stopBatchingAfterInitFailure();
             }
             else {
-                this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.CLIENT_INITIALIZED));
+                this.serviceContainer.getLogManager().infoLog('CLIENT_INITIALIZED', {}, {});
             }
             return this;
         }
@@ -130,7 +129,7 @@ export class WingifyClient {
                 if (isPanicModeActivated) {
                     this.serviceContainer
                         .getLogManager()
-                        .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: EventEnum.INIT_CALLED }));
+                        .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: ApiEnum.INIT }, { an: ApiEnum.INIT });
                 }
                 else if (this.options.shouldWaitForTrackingCalls) {
                     await sendSdkInitEvent(this.serviceContainer);
@@ -170,16 +169,17 @@ export class WingifyClient {
         const deferredObject = new Deferred();
         let uuid;
         try {
-            this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, {
-                apiName,
-            }));
-            // Denied consent must not evaluate the flag or send data for this user.
+            // Denied consent must not evaluate the flag or send troubleshooting logs for this user.
             if (shouldSkipUserApiDueToConsent(context, apiName, this.serviceContainer)) {
                 // Callers still receive a flag object, with the feature turned off.
                 return new Flag(false, context?.sessionId ?? getCurrentUnixTimestamp(), null, new VariationModel());
             }
-            // get uuid from context
+            // Resolve uuid before API_CALLED so troubleshooting can apply the userIds filter
             uuid = this.getUUIDFromContext(context, apiName);
+            //send debug event to Wingify if troubleshooting is enabled
+            this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                apiName,
+            }, { an: apiName, uuid, sId: isNumber(context?.sessionId) ? context.sessionId : undefined });
         }
         catch (err) {
             this.serviceContainer.getLogManager().errorLog('EXECUTION_FAILED', {
@@ -219,7 +219,7 @@ export class WingifyClient {
             if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
                 this.serviceContainer
                     .getLogManager()
-                    .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                    .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, { an: apiName, uuid, sId: isNumber(context.sessionId) ? context.sessionId : undefined });
                 const heartbeat = sendPanicCollectHeartbeatRequest(this.serviceContainer, {
                     id: String(context.id),
                     uuid,
@@ -330,17 +330,19 @@ export class WingifyClient {
      */
     async evaluateFlags(flagNames, context, apiName, shouldSendTrackingCalls, shouldSendMAU, shouldApplyLegacySuppression) {
         try {
-            this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, {
-                apiName,
-            }));
-            // Denied consent skips evaluation and returns the same disabled shape as a failed call.
+            // Denied consent skips evaluation and must not upload troubleshooting logs for this user.
             if (shouldSkipUserApiDueToConsent(context, apiName, this.serviceContainer)) {
                 // Use settings keys when the caller asked for every flag, so the map is not empty.
                 const featureKeys = this.isSettingsValid ? resolveFlagKeys(flagNames, this.settings) : flagNames;
                 return this.buildDisabledFlags(featureKeys, context);
             }
-            // Computed before later throws so error metadata can still identify the user.
+            // Resolve uuid before API_CALLED so troubleshooting can apply the userIds filter
             const uuid = this.getUUIDFromContext(context, apiName);
+            //send debug event to Wingify if troubleshooting is enabled
+            this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                apiName,
+            }, { an: apiName, uuid, sId: isNumber(context?.sessionId) ? context.sessionId : undefined });
+            // Computed before later throws so error metadata can still identify the user.
             if (!this.isSettingsValid) {
                 this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: apiName }, false);
                 throw new Error('TypeError: Invalid Settings');
@@ -353,7 +355,8 @@ export class WingifyClient {
             if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
                 this.serviceContainer
                     .getLogManager()
-                    .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                    .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, { an: apiName, uuid, sId: isNumber(context.sessionId) ? context.sessionId : undefined });
+                // send heartbeat to the server to collect the panic mode signal to check if the panic mode is still activated
                 const heartbeat = sendPanicCollectHeartbeatRequest(this.serviceContainer, {
                     id: String(context.id),
                     uuid,
@@ -438,14 +441,19 @@ export class WingifyClient {
         const apiName = ApiEnum.TRACK_EVENT;
         const deferredObject = new Deferred();
         try {
-            // Log the API call
-            this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, {
-                apiName,
-            }));
-            // Denied consent skips the event and reports it as not tracked.
+            // Denied consent skips the event and must not upload troubleshooting logs for this user.
             if (shouldSkipUserApiDueToConsent(context, apiName, this.serviceContainer)) {
                 return { [eventName]: false };
             }
+            // Resolve uuid before API_CALLED so troubleshooting can apply the userIds filter
+            const apiCalledUuid = context?.id ? this.getUUIDFromContext(context, apiName) : undefined;
+            this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                apiName,
+            }, {
+                an: apiName,
+                uuid: apiCalledUuid,
+                sId: isNumber(context?.sessionId) ? context.sessionId : undefined,
+            });
             // Validate eventName is a string
             if (!isString(eventName)) {
                 this.serviceContainer.getLogManager().errorLog('INVALID_PARAM', {
@@ -482,12 +490,15 @@ export class WingifyClient {
             }
             //send heartbeat if panic mode is activated and early
             if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                this.serviceContainer
-                    .getLogManager()
-                    .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                const userUuid = this.getUUIDFromContext(contextForEvaluation, apiName);
+                this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, {
+                    an: apiName,
+                    uuid: userUuid,
+                    sId: isNumber(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
+                });
                 const heartbeat = sendPanicCollectHeartbeatRequest(this.serviceContainer, {
                     id: String(contextForEvaluation.id),
-                    uuid: this.getUUIDFromContext(contextForEvaluation, apiName),
+                    uuid: userUuid,
                     sessionId: isNumber(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
                 });
                 if (this.serviceContainer.getShouldWaitForTrackingCalls()) {
@@ -551,10 +562,19 @@ export class WingifyClient {
                 return;
             }
             if (isObject(attributeOrAttributes)) {
-                // Log the API call
-                this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, {
+                // If we have only two arguments (attributeMap and context), resolve context before API_CALLED
+                if (!context && attributeValueOrContext) {
+                    context = attributeValueOrContext; // Assign context explicitly
+                }
+                // Resolve uuid before API_CALLED so troubleshooting can apply the userIds filter
+                const apiCalledUuid = context?.id ? this.getUUIDFromContext(context, apiName) : undefined;
+                this.serviceContainer.getLogManager().debugLog('API_CALLED', {
                     apiName,
-                }));
+                }, {
+                    an: apiName,
+                    uuid: apiCalledUuid,
+                    sId: isNumber(context?.sessionId) ? context.sessionId : undefined,
+                });
                 if (Object.entries(attributeOrAttributes).length < 1) {
                     throw new TypeError('TypeError: Attributes should be an object containing at least 1 key-value pair');
                 }
@@ -574,10 +594,6 @@ export class WingifyClient {
                         throw new TypeError(`Invalid attribute value for key "${key}". Arrays and objects are not supported.`);
                     }
                 });
-                // If we have only two arguments (attributeMap and context)
-                if (!context && attributeValueOrContext) {
-                    context = attributeValueOrContext; // Assign context explicitly
-                }
                 // When Pulse pre-seg is on, adopt `_vwo_uuid` as context.id when the caller omitted id
                 const contextForEvaluation = this.applyPulseCookieIdentity(context, apiName);
                 // Validate user ID is present in context
@@ -589,12 +605,15 @@ export class WingifyClient {
                 }
                 //send heartbeat if panic mode is activated and early exit
                 if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                    this.serviceContainer
-                        .getLogManager()
-                        .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                    const userUuid = this.getUUIDFromContext(contextForEvaluation, apiName);
+                    this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, {
+                        an: apiName,
+                        uuid: userUuid,
+                        sId: isNumber(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
+                    });
                     const heartbeat = sendPanicCollectHeartbeatRequest(this.serviceContainer, {
                         id: String(contextForEvaluation.id),
-                        uuid: this.getUUIDFromContext(contextForEvaluation, apiName),
+                        uuid: userUuid,
                         sessionId: isNumber(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
                     });
                     if (this.serviceContainer.getShouldWaitForTrackingCalls()) {
@@ -636,12 +655,15 @@ export class WingifyClient {
                 }
                 //send heartbeat if panic mode is activated and early exit
                 if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                    this.serviceContainer
-                        .getLogManager()
-                        .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                    const userUuid = this.getUUIDFromContext(contextForEvaluation, apiName);
+                    this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, {
+                        an: apiName,
+                        uuid: userUuid,
+                        sId: isNumber(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
+                    });
                     const heartbeat = sendPanicCollectHeartbeatRequest(this.serviceContainer, {
                         id: String(contextForEvaluation.id),
-                        uuid: this.getUUIDFromContext(contextForEvaluation, apiName),
+                        uuid: userUuid,
                         sessionId: isNumber(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
                     });
                     if (this.serviceContainer.getShouldWaitForTrackingCalls()) {
@@ -682,7 +704,7 @@ export class WingifyClient {
     async updateSettings(settings, isViaWebhook = true, isRefreshFromPanicClear = false, controlApplyMode) {
         const apiName = ApiEnum.UPDATE_SETTINGS;
         try {
-            this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, { apiName }));
+            this.serviceContainer.getLogManager().debugLog('API_CALLED', { apiName }, { an: apiName });
             // fetch settings from the server or use the provided settings file if it's not empty
             const settingsToUpdate = !settings || Object.keys(settings).length === 0
                 ? await this.serviceContainer.getSettingsService().fetchSettings(isViaWebhook, apiName)
@@ -696,9 +718,9 @@ export class WingifyClient {
             // Prevents polling from applying older cached settings after force-refresh fetched newer ones
             const panicService = this.serviceContainer.getPanicModeForcedRefreshControlService();
             if (!panicService.shouldApplySettingsSnapshot(normalizedSettings)) {
-                this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SETTINGS_UPDATE_SKIPPED_STALE, {
+                this.serviceContainer.getLogManager().infoLog('SETTINGS_UPDATE_SKIPPED_STALE', {
                     timestamp: normalizedSettings?.lastUpdatedOn ?? normalizedSettings?.version,
-                }));
+                }, {});
                 return; // Skip applying stale settings
             }
             // Keep a clean server copy. If QA is open and a force is saved, apply the
@@ -721,9 +743,7 @@ export class WingifyClient {
                     : SettingsControlApplyMode.APPLY);
             this.handleSettingsControlFlags(normalizedSettings, resolvedControlApplyMode);
             if (!isRefreshFromPanicClear) {
-                this.serviceContainer
-                    .getLogManager()
-                    .info(buildMessage(InfoLogMessagesEnum.SETTINGS_UPDATED, { apiName, isViaWebhook }));
+                this.serviceContainer.getLogManager().infoLog('SETTINGS_UPDATED', { apiName, isViaWebhook }, { an: apiName });
             }
             // Refresh the QA panel catalog after settings change. No-op if QA is closed.
             sendQaAccountFlags(this.serviceContainer.getLogManager(), this.wingifyClientInstance.settings, this.wingifyClientInstance.originalSettings);
@@ -831,11 +851,9 @@ export class WingifyClient {
     async flushEvents() {
         const apiName = ApiEnum.FLUSH_EVENTS;
         try {
-            this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, { apiName }));
+            this.serviceContainer.getLogManager().debugLog('API_CALLED', { apiName }, { an: apiName });
             if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                this.serviceContainer
-                    .getLogManager()
-                    .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, { an: apiName });
                 return { status: 'error', events: [] };
             }
             if (!this.serviceContainer.getBatchEventsQueue()) {
@@ -877,14 +895,21 @@ export class WingifyClient {
     async setAlias(contextOrUserId, aliasId) {
         const apiName = ApiEnum.SET_ALIAS;
         try {
-            this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.API_CALLED, {
-                apiName,
-            }));
             // A raw user id string has no consent field. Only a context object can deny consent.
             if (!isString(contextOrUserId) &&
                 shouldSkipUserApiDueToConsent(contextOrUserId, apiName, this.serviceContainer)) {
                 return false;
             }
+            // Resolve uuid before API_CALLED so troubleshooting can apply the userIds filter
+            const aliasContextForLog = isString(contextOrUserId) ? { id: contextOrUserId.trim() } : contextOrUserId;
+            const apiCalledUuid = aliasContextForLog?.id ? this.getUUIDFromContext(aliasContextForLog, apiName) : undefined;
+            this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                apiName,
+            }, {
+                an: apiName,
+                uuid: apiCalledUuid,
+                sId: !isString(contextOrUserId) && isNumber(contextOrUserId?.sessionId) ? contextOrUserId.sessionId : undefined,
+            });
             if (!this.isAliasingEnabled) {
                 this.serviceContainer.getLogManager().errorLog('ALIAS_CALLED_BUT_NOT_PASSED', {}, { an: ApiEnum.SET_ALIAS });
                 return false;
@@ -905,13 +930,16 @@ export class WingifyClient {
             const rawUserId = typeof contextOrUserId === 'string' ? contextOrUserId.trim() : contextOrUserId.id.trim();
             //send heartbeat if panic mode is activated and early exit
             if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
+                const aliasContext = isString(contextOrUserId) ? { id: rawUserId } : contextOrUserId;
+                const userUuid = this.getUUIDFromContext(aliasContext, apiName);
+                const sessionId = !isString(contextOrUserId) && isNumber(contextOrUserId.sessionId) ? contextOrUserId.sessionId : undefined;
                 this.serviceContainer
                     .getLogManager()
-                    .info(buildMessage(InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName }));
+                    .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName }, { an: apiName, uuid: userUuid, sId: sessionId });
                 const heartbeat = sendPanicCollectHeartbeatRequest(this.serviceContainer, {
                     id: rawUserId,
-                    uuid: this.getUUIDFromContext(typeof contextOrUserId === 'string' ? { id: rawUserId } : contextOrUserId, apiName),
-                    sessionId: undefined,
+                    uuid: userUuid,
+                    sessionId,
                 });
                 if (this.serviceContainer.getShouldWaitForTrackingCalls()) {
                     await heartbeat.catch(() => undefined);
@@ -1020,10 +1048,10 @@ export class WingifyClient {
             // if web connectivity is enabled, check if context.id is a valid web UUID
             if (isWebUuid(context?.id)) {
                 // if context.id is a valid web UUID, set it as uuid
-                this.serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.WEB_UUID_FOUND, {
+                this.serviceContainer.getLogManager().debugLog('WEB_UUID_FOUND', {
                     apiName,
                     uuid: context.id,
-                }));
+                }, { an: apiName, uuid: context.id, sId: isNumber(context.sessionId) ? context.sessionId : undefined });
                 return context.id;
             }
             else {
@@ -1044,7 +1072,7 @@ export class WingifyClient {
     async getStatus() {
         this.serviceContainer
             ?.getLogManager()
-            ?.debug(buildMessage(DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum.GET_STATUS }));
+            ?.debugLog('API_CALLED', { apiName: ApiEnum.GET_STATUS }, { an: ApiEnum.GET_STATUS });
         return this.lifecycleStatus;
     }
     /** Drops queued events and cancels the batch timer so a failed init does not keep flushing. */
@@ -1113,9 +1141,9 @@ export class WingifyClient {
     async shutdown() {
         this.serviceContainer
             .getLogManager()
-            .debug(buildMessage(DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum.SHUTDOWN }));
+            .debugLog('API_CALLED', { apiName: ApiEnum.SHUTDOWN }, { an: ApiEnum.SHUTDOWN });
         if (this.isShutdown) {
-            this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SHUTDOWN_ALREADY_COMPLETED));
+            this.serviceContainer.getLogManager().infoLog('SHUTDOWN_ALREADY_COMPLETED', {}, {});
             notifySdkStatus(this.getLifecycleStatusCallback(), SdkStatusCodeEnum.SDK_SHUTDOWN);
             return;
         }
@@ -1140,12 +1168,12 @@ export class WingifyClient {
                     if (!flushResult || flushResult.status !== 'success') {
                         throw new Error('Failed to flush events during shutdown');
                     }
-                    this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITH_FLUSH));
+                    this.serviceContainer.getLogManager().infoLog('SHUTDOWN_COMPLETED_WITH_FLUSH', {}, {});
                 }
                 this.serviceContainer.setBatchEventsQueue(null);
             }
             else {
-                this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITHOUT_FLUSH));
+                this.serviceContainer.getLogManager().infoLog('SHUTDOWN_COMPLETED_WITHOUT_FLUSH', {}, {});
             }
             this.serviceContainer.stopPolling();
             ServiceContainerRegistry.unregister(this.serviceContainer);

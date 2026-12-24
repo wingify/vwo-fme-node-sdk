@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { array, boolean, number, object, optional, refine, string, type, union, validate } from 'superstruct';
+import { array, boolean, nullable, number, object, optional, refine, string, type, union, validate, } from 'superstruct';
 export class SettingsSchema {
     constructor() {
         this.initializeSchemas();
@@ -120,6 +120,14 @@ export class SettingsSchema {
                 wasInitializedEarlier: optional(boolean()),
                 panic: optional(union([number(), string()])),
                 refresh: optional(union([number(), string()])),
+            })),
+            // Wire key is troubleshooting. Mode is on only when isEnabled is true.
+            // userIds are pre-computed UUIDs. Omitted, null, or empty sends for every log.
+            // enabledAt is when the mode was turned on. It is not an expiry.
+            troubleshooting: optional(type({
+                isEnabled: optional(nullable(boolean())),
+                enabledAt: optional(nullable(union([number(), string()]))),
+                userIds: optional(nullable(array(string()))),
             })),
             pollInterval: optional(number()),
         });

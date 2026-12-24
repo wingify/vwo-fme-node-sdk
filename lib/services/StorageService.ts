@@ -17,15 +17,14 @@ import { StorageEnum } from '../enums/StorageEnum';
 import { ContextModel } from '../models/user/ContextModel';
 import { dynamic } from '../types/Common';
 
-import { isEmptyObject, isFunction, isNull, isUndefined } from '../utils/DataTypeUtil';
+import { isEmptyObject, isFunction, isNull, isNumber, isString, isUndefined } from '../utils/DataTypeUtil';
 import { Deferred } from '../utils/PromiseUtil';
 import { ApiEnum } from '../enums/ApiEnum';
 import { getFormattedErrorMessage } from '../utils/FunctionUtil';
 import { Constants } from '../constants';
 import { SettingsSchema } from '../models/schemas/SettingsSchemaValidation';
-import { buildMessage } from '../utils/LogMessageUtil';
-import { InfoLogMessagesEnum } from '../enums/log-messages';
 import { ServiceContainer } from './ServiceContainer';
+import { resolveUserUuid } from '../utils/UuidUtil';
 
 export interface IStorageService {
   getDataInStorage(
@@ -44,6 +43,37 @@ export class StorageService implements IStorageService {
   }
 
   /**
+   * Resolves the uuid for a storage log.
+   * Uses the same rule as getFlag: a web visitor id stays as-is, any other id is hashed.
+   *
+   * @param userId - The raw user id stored with the decision.
+   * @returns The user uuid, or undefined when the id or account id is missing.
+   */
+  private resolveStorageUserUuid(userId: string | number): string | undefined {
+    // A missing user id cannot be matched against the troubleshooting list.
+    if (isNull(userId) || isUndefined(userId)) {
+      return undefined;
+    }
+
+    // Storage may receive a numeric id. Hashing and web-uuid checks need a string.
+    const normalizedUserId = isString(userId) ? userId : isNumber(userId) ? String(userId) : undefined;
+    if (!isString(normalizedUserId) || normalizedUserId.length === 0) {
+      return undefined;
+    }
+
+    const settings = this.serviceContainer.getSettings();
+    // Prefer the parsed settings account id, then the settings service copy.
+    const accountId =
+      settings?.getAccountId()?.toString() || this.serviceContainer.getSettingsService()?.accountId?.toString();
+    if (!isString(accountId) || accountId.length === 0) {
+      return undefined;
+    }
+
+    // Hashing rules come from settings. Web connectivity stays on unless it is explicitly false.
+    return resolveUserUuid(normalizedUserId, accountId, settings?.getIsWebConnectivityEnabled());
+  }
+
+  /**
    * Retrieves data from storage based on the feature key and user ID.
    * @param featureKey The key to identify the feature data.
    * @param user The user object containing at least an ID.
@@ -59,9 +89,11 @@ export class StorageService implements IStorageService {
     ) {
       deferredObject.resolve(StorageEnum.STORAGE_UNDEFINED);
     } else {
+      // Resolve the same uuid getFlag uses, so the storage log can follow the userIds filter.
+      const userUuid = this.resolveStorageUserUuid(context.getId());
       this.serviceContainer
         .getStorageConnector()
-        .get(featureKey, context.getId())
+        .get(featureKey, context.getId(), userUuid)
         .then((data: Record<string, any>) => {
           deferredObject.resolve(data);
         })
@@ -96,9 +128,11 @@ export class StorageService implements IStorageService {
     ) {
       deferredObject.resolve(false);
     } else {
+      // Pass the uuid beside the stored data. The connector must not write it into storage.
+      const userUuid = this.resolveStorageUserUuid(data?.userId);
       this.serviceContainer
         .getStorageConnector()
-        .set(data)
+        .set(data, userUuid)
         .then(() => {
           deferredObject.resolve(true);
         })
@@ -140,9 +174,7 @@ export class StorageService implements IStorageService {
 
         // Check for sdkKey and accountId match
         if (!settings || settings.sdkKey !== sdkKey || String(settings.accountId ?? settings.a) !== String(accountId)) {
-          this.serviceContainer
-            .getLogManager()
-            .info(buildMessage(InfoLogMessagesEnum.SETTINGS_CACHE_MISS_KEY_ACCOUNT_ID_MISMATCH));
+          this.serviceContainer.getLogManager().infoLog('SETTINGS_CACHE_MISS_KEY_ACCOUNT_ID_MISMATCH', {}, {});
           deferredObject.resolve({});
           return deferredObject.promise;
         }
@@ -150,7 +182,7 @@ export class StorageService implements IStorageService {
         const shouldUseCachedSettings =
           this.serviceContainer.getStorageConnector().alwaysUseCachedSettings || Constants.ALWAYS_USE_CACHED_SETTINGS;
         if (shouldUseCachedSettings) {
-          this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SETTINGS_USING_CACHED_SETTINGS));
+          this.serviceContainer.getLogManager().infoLog('SETTINGS_USING_CACHED_SETTINGS', {}, {});
           deferredObject.resolve(settings);
           return deferredObject.promise;
         }
@@ -160,11 +192,11 @@ export class StorageService implements IStorageService {
         const settingsTTL = this.serviceContainer.getStorageConnector().ttl || Constants.SETTINGS_TTL;
         // check if the settings are expired based on the last updated timestamp
         if (currentTime - timestamp > settingsTTL) {
-          this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SETTINGS_EXPIRED));
+          this.serviceContainer.getLogManager().infoLog('SETTINGS_EXPIRED', {}, {});
           deferredObject.resolve({});
         } else {
           // if settings are not expired, then return the existing settings and update the settings in storage with new timestamp
-          this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SETTINGS_RETRIEVED_FROM_STORAGE));
+          this.serviceContainer.getLogManager().infoLog('SETTINGS_RETRIEVED_FROM_STORAGE', {}, {});
           if (shouldFetchFreshSettings) {
             // if shouldFetchFreshSettings is true, then fetch fresh settings asynchronously and update the storage with new timestamp
             this.setFreshSettingsInStorage(accountId, sdkKey);
@@ -223,7 +255,7 @@ export class StorageService implements IStorageService {
         const settingsToStore = { settings: clonedSettings, timestamp: Date.now() };
         // set the settings in storage
         await this.serviceContainer.getStorageConnector().setSettings(settingsToStore);
-        this.serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SETTINGS_SUCCESSFULLY_STORED));
+        this.serviceContainer.getLogManager().infoLog('SETTINGS_SUCCESSFULLY_STORED', {}, {});
         deferredObject.resolve();
       } else {
         deferredObject.resolve();
@@ -262,9 +294,7 @@ export class StorageService implements IStorageService {
             const isSettingsValid = new SettingsSchema().isSettingsValid(normalizedSettings);
             if (isSettingsValid) {
               await this.setSettingsInStorage(accountId, sdkKey, normalizedSettings);
-              this.serviceContainer
-                .getLogManager()
-                .info(buildMessage(InfoLogMessagesEnum.SETTINGS_UPDATED_WITH_FRESH_DATA));
+              this.serviceContainer.getLogManager().infoLog('SETTINGS_UPDATED_WITH_FRESH_DATA', {}, {});
             }
           }
           deferredObject.resolve();

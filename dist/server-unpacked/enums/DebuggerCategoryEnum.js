@@ -23,5 +23,6 @@ var DebuggerCategoryEnum;
     DebuggerCategoryEnum["INITIALIZATION"] = "initialization";
     DebuggerCategoryEnum["RETRY"] = "retry";
     DebuggerCategoryEnum["ERROR"] = "error";
+    DebuggerCategoryEnum["TROUBLESHOOTING"] = "troubleshooting";
 })(DebuggerCategoryEnum || (exports.DebuggerCategoryEnum = DebuggerCategoryEnum = {}));
 //# sourceMappingURL=DebuggerCategoryEnum.js.map

@@ -13,6 +13,14 @@ export declare class StorageService implements IStorageService {
   private serviceContainer;
   constructor(serviceContainer: ServiceContainer);
   /**
+   * Resolves the uuid for a storage log.
+   * Uses the same rule as getFlag: a web visitor id stays as-is, any other id is hashed.
+   *
+   * @param userId - The raw user id stored with the decision.
+   * @returns The user uuid, or undefined when the id or account id is missing.
+   */
+  private resolveStorageUserUuid;
+  /**
    * Retrieves data from storage based on the feature key and user ID.
    * @param featureKey The key to identify the feature data.
    * @param user The user object containing at least an ID.

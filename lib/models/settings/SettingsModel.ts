@@ -46,6 +46,11 @@ export class SettingsModel {
   private holdouts?: Array<HoldoutModel> = [];
   private devMode?: boolean;
   private isMAU?: boolean;
+  private troubleshootingConfiguration?: {
+    isEnabled?: boolean | null;
+    enabledAt?: number | string | null;
+    userIds?: string[] | null;
+  };
   private retiredFlagKeys?: Record<string, Array<string>> = {};
 
   constructor(settings: SettingsModel) {
@@ -103,6 +108,11 @@ export class SettingsModel {
       holdoutsArray.forEach((holdout) => {
         this.holdouts.push(new HoldoutModel().modelFromDictionary(holdout));
       });
+    }
+
+    // Parse troubleshooting configuration if present in settings
+    if ((settings as any).troubleshooting) {
+      this.troubleshootingConfiguration = (settings as any).troubleshooting;
     }
 
     // Initialize retired flags mapping when settings provide an object map (flag key → event names)
@@ -170,6 +180,32 @@ export class SettingsModel {
 
   getIsTrackingUsageEnabled(): boolean {
     return this.isMAU === true;
+  }
+
+  /**
+   * Gets the troubleshooting configuration from settings.
+   *
+   * @returns {object | undefined} The troubleshooting config object or undefined if not present
+   */
+  getTroubleshootingConfig():
+    | {
+        isEnabled?: boolean | null;
+        enabledAt?: number | string | null;
+        userIds?: string[] | null;
+      }
+    | undefined {
+    return this.troubleshootingConfiguration;
+  }
+
+  /**
+   * Checks if troubleshooting mode is enabled in settings.
+   * The server turns the mode on with isEnabled. enabledAt records when that happened
+   * and does not expire the mode. userIds only filters who is uploaded.
+   *
+   * @returns {boolean} True when isEnabled is strictly true
+   */
+  isTroubleshootingEnabled(): boolean {
+    return this.troubleshootingConfiguration?.isEnabled === true;
   }
 
   /**

@@ -119,20 +119,20 @@ function getFetch(logManager) {
                         case 0:
                             // Check if fetch is available globally (Node.js 18+, browsers, etc.)
                             if (typeof fetch !== 'undefined') {
-                                logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+                                logManager.debugLog('USING_API_WITH_PROCESS', {
                                     api: 'Global fetch',
                                     process: typeof process === 'undefined' ? 'undefined' : 'defined',
-                                }));
+                                }, {});
                                 cachedFetch = fetch;
                                 return [2 /*return*/, fetch];
                             }
                             _a.label = 1;
                         case 1:
                             _a.trys.push([1, 3, , 4]);
-                            logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+                            logManager.debugLog('USING_API_WITH_PROCESS', {
                                 api: 'Node-fetch',
                                 process: typeof process === 'undefined' ? 'undefined' : 'defined',
-                            }));
+                            }, {});
                             nodeFetchModule = 'node-' + 'fetch';
                             return [4 /*yield*/, Promise.resolve("".concat(nodeFetchModule)).then(function (s) { return __importStar(require(s)); })];
                         case 2:

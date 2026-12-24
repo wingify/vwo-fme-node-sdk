@@ -26,7 +26,13 @@ import { SETTINGS_WITH_DIFFERENT_SALT } from '../../data/Settings';
 import { SettingsControlApplyMode } from '../../../lib/services/PanicModeForcedRefreshControlService';
 
 /** Shared log manager stub used while building settings and ServiceContainer. */
-const mockLogManager = { info: jest.fn(), debug: jest.fn(), errorLog: jest.fn() } as any;
+const mockLogManager = {
+  info: jest.fn(),
+  debug: jest.fn(),
+  infoLog: jest.fn(),
+  debugLog: jest.fn(),
+  errorLog: jest.fn(),
+} as any;
 
 /**
  * Builds a ServiceContainer with settings loaded from the shared test fixture.

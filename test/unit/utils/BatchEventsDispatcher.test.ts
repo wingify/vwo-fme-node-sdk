@@ -21,6 +21,8 @@ import * as DebuggerServiceUtil from '../../../lib/utils/DebuggerServiceUtil';
 const mockLogManager = {
   info: jest.fn(),
   debug: jest.fn(),
+  infoLog: jest.fn(),
+  debugLog: jest.fn(),
   error: jest.fn(),
   errorLog: jest.fn(),
 } as any;

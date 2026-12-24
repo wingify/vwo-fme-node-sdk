@@ -70,13 +70,39 @@ var ApiEnum_1 = require("../enums/ApiEnum");
 var FunctionUtil_1 = require("../utils/FunctionUtil");
 var constants_1 = require("../constants");
 var SettingsSchemaValidation_1 = require("../models/schemas/SettingsSchemaValidation");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
-var log_messages_1 = require("../enums/log-messages");
+var UuidUtil_1 = require("../utils/UuidUtil");
 var StorageService = /** @class */ (function () {
     function StorageService(serviceContainer) {
         this.storageData = {};
         this.serviceContainer = serviceContainer;
     }
+    /**
+     * Resolves the uuid for a storage log.
+     * Uses the same rule as getFlag: a web visitor id stays as-is, any other id is hashed.
+     *
+     * @param userId - The raw user id stored with the decision.
+     * @returns The user uuid, or undefined when the id or account id is missing.
+     */
+    StorageService.prototype.resolveStorageUserUuid = function (userId) {
+        var _a, _b, _c;
+        // A missing user id cannot be matched against the troubleshooting list.
+        if ((0, DataTypeUtil_1.isNull)(userId) || (0, DataTypeUtil_1.isUndefined)(userId)) {
+            return undefined;
+        }
+        // Storage may receive a numeric id. Hashing and web-uuid checks need a string.
+        var normalizedUserId = (0, DataTypeUtil_1.isString)(userId) ? userId : (0, DataTypeUtil_1.isNumber)(userId) ? String(userId) : undefined;
+        if (!(0, DataTypeUtil_1.isString)(normalizedUserId) || normalizedUserId.length === 0) {
+            return undefined;
+        }
+        var settings = this.serviceContainer.getSettings();
+        // Prefer the parsed settings account id, then the settings service copy.
+        var accountId = ((_a = settings === null || settings === void 0 ? void 0 : settings.getAccountId()) === null || _a === void 0 ? void 0 : _a.toString()) || ((_c = (_b = this.serviceContainer.getSettingsService()) === null || _b === void 0 ? void 0 : _b.accountId) === null || _c === void 0 ? void 0 : _c.toString());
+        if (!(0, DataTypeUtil_1.isString)(accountId) || accountId.length === 0) {
+            return undefined;
+        }
+        // Hashing rules come from settings. Web connectivity stays on unless it is explicitly false.
+        return (0, UuidUtil_1.resolveUserUuid)(normalizedUserId, accountId, settings === null || settings === void 0 ? void 0 : settings.getIsWebConnectivityEnabled());
+    };
     /**
      * Retrieves data from storage based on the feature key and user ID.
      * @param featureKey The key to identify the feature data.
@@ -85,7 +111,7 @@ var StorageService = /** @class */ (function () {
      */
     StorageService.prototype.getDataInStorage = function (featureKey, context) {
         return __awaiter(this, void 0, void 0, function () {
-            var deferredObject;
+            var deferredObject, userUuid;
             var _this = this;
             return __generator(this, function (_a) {
                 deferredObject = new PromiseUtil_1.Deferred();
@@ -95,9 +121,10 @@ var StorageService = /** @class */ (function () {
                     deferredObject.resolve(StorageEnum_1.StorageEnum.STORAGE_UNDEFINED);
                 }
                 else {
+                    userUuid = this.resolveStorageUserUuid(context.getId());
                     this.serviceContainer
                         .getStorageConnector()
-                        .get(featureKey, context.getId())
+                        .get(featureKey, context.getId(), userUuid)
                         .then(function (data) {
                         deferredObject.resolve(data);
                     })
@@ -119,7 +146,7 @@ var StorageService = /** @class */ (function () {
      */
     StorageService.prototype.setDataInStorage = function (data) {
         return __awaiter(this, void 0, void 0, function () {
-            var deferredObject;
+            var deferredObject, userUuid;
             return __generator(this, function (_a) {
                 deferredObject = new PromiseUtil_1.Deferred();
                 // Check if the storage instance is available
@@ -128,9 +155,10 @@ var StorageService = /** @class */ (function () {
                     deferredObject.resolve(false);
                 }
                 else {
+                    userUuid = this.resolveStorageUserUuid(data === null || data === void 0 ? void 0 : data.userId);
                     this.serviceContainer
                         .getStorageConnector()
-                        .set(data)
+                        .set(data, userUuid)
                         .then(function () {
                         deferredObject.resolve(true);
                     })
@@ -173,15 +201,13 @@ var StorageService = /** @class */ (function () {
                         settings = settingsData.settings, timestamp = settingsData.timestamp;
                         // Check for sdkKey and accountId match
                         if (!settings || settings.sdkKey !== sdkKey || String((_a = settings.accountId) !== null && _a !== void 0 ? _a : settings.a) !== String(accountId)) {
-                            this.serviceContainer
-                                .getLogManager()
-                                .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_CACHE_MISS_KEY_ACCOUNT_ID_MISMATCH));
+                            this.serviceContainer.getLogManager().infoLog('SETTINGS_CACHE_MISS_KEY_ACCOUNT_ID_MISMATCH', {}, {});
                             deferredObject.resolve({});
                             return [2 /*return*/, deferredObject.promise];
                         }
                         shouldUseCachedSettings = this.serviceContainer.getStorageConnector().alwaysUseCachedSettings || constants_1.Constants.ALWAYS_USE_CACHED_SETTINGS;
                         if (shouldUseCachedSettings) {
-                            this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_USING_CACHED_SETTINGS));
+                            this.serviceContainer.getLogManager().infoLog('SETTINGS_USING_CACHED_SETTINGS', {}, {});
                             deferredObject.resolve(settings);
                             return [2 /*return*/, deferredObject.promise];
                         }
@@ -189,12 +215,12 @@ var StorageService = /** @class */ (function () {
                         settingsTTL = this.serviceContainer.getStorageConnector().ttl || constants_1.Constants.SETTINGS_TTL;
                         // check if the settings are expired based on the last updated timestamp
                         if (currentTime - timestamp > settingsTTL) {
-                            this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_EXPIRED));
+                            this.serviceContainer.getLogManager().infoLog('SETTINGS_EXPIRED', {}, {});
                             deferredObject.resolve({});
                         }
                         else {
                             // if settings are not expired, then return the existing settings and update the settings in storage with new timestamp
-                            this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_RETRIEVED_FROM_STORAGE));
+                            this.serviceContainer.getLogManager().infoLog('SETTINGS_RETRIEVED_FROM_STORAGE', {}, {});
                             if (shouldFetchFreshSettings) {
                                 // if shouldFetchFreshSettings is true, then fetch fresh settings asynchronously and update the storage with new timestamp
                                 this.setFreshSettingsInStorage(accountId, sdkKey);
@@ -255,7 +281,7 @@ var StorageService = /** @class */ (function () {
                     case 2:
                         // set the settings in storage
                         _a.sent();
-                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_SUCCESSFULLY_STORED));
+                        this.serviceContainer.getLogManager().infoLog('SETTINGS_SUCCESSFULLY_STORED', {}, {});
                         deferredObject.resolve();
                         return [3 /*break*/, 4];
                     case 3:
@@ -302,9 +328,7 @@ var StorageService = /** @class */ (function () {
                                     return [4 /*yield*/, this.setSettingsInStorage(accountId, sdkKey, normalizedSettings)];
                                 case 1:
                                     _a.sent();
-                                    this.serviceContainer
-                                        .getLogManager()
-                                        .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_UPDATED_WITH_FRESH_DATA));
+                                    this.serviceContainer.getLogManager().infoLog('SETTINGS_UPDATED_WITH_FRESH_DATA', {}, {});
                                     _a.label = 2;
                                 case 2:
                                     deferredObject.resolve();

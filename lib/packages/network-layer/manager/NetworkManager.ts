@@ -25,8 +25,6 @@ import { isBoolean, isNumber } from '../../../utils/DataTypeUtil';
 import { LogManager } from '../../logger/core/LogManager';
 import { NetworkServerLessClient } from '../client/NetworkServerLessClient';
 import { NetworkBrowserClient } from '../client/NetworkBrowserClient';
-import { buildMessage } from '../../../utils/LogMessageUtil';
-import { DebugLogMessagesEnum } from '../../../enums/log-messages';
 import { HTTPS_PROTOCOL } from '../../../constants/Url';
 import { ServiceContainer } from '../../../services/ServiceContainer';
 import { NetworkTransportModeEnum } from '../../../enums/NetworkTransportModeEnum';
@@ -93,11 +91,13 @@ export class NetworkManager {
       // if env is defined, we expect to be in Node
       // In CommonJS builds `require` exists; in pure ESM it does not.
       if (typeof require === 'function') {
-        this.logManager.debug(
-          buildMessage(DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+        this.logManager.debugLog(
+          'USING_API_WITH_PROCESS',
+          {
             api: HTTPS_PROTOCOL,
             process: 'defined',
-          }),
+          },
+          {},
         );
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const { NetworkClient } = require('../client/NetworkClient');

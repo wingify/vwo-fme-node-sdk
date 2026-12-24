@@ -3,9 +3,7 @@ import { Deferred } from '../utils/PromiseUtil.js';
 import { Constants } from '../constants/index.js';
 import { HTTPS_PROTOCOL, HTTP_PROTOCOL } from '../constants/Url.js';
 import { HttpMethodEnum } from '../enums/HttpMethodEnum.js';
-import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
 import { SettingsSchema } from '../models/schemas/SettingsSchemaValidation.js';
-import { buildMessage } from '../utils/LogMessageUtil.js';
 import { createNetWorkAndRetryDebugEvent, getSettingsPath } from '../utils/NetworkUtil.js';
 import { sendDebugEventToWingify } from '../utils/DebuggerServiceUtil.js';
 import { getFormattedErrorMessage } from '../utils/FunctionUtil.js';
@@ -113,9 +111,9 @@ export class SettingsService {
         // if (this.expiry > 0) {
         //   this.setSettingsExpiry();
         // }
-        this.logManager.debug(buildMessage(DebugLogMessagesEnum.SERVICE_INITIALIZED, {
+        this.logManager.debugLog('SERVICE_INITIALIZED', {
             service: Constants.SETTINGS_MANAGER_NAME,
-        }));
+        }, {});
     }
     /**
      * Injects the service container into the settings service.
@@ -222,19 +220,19 @@ export class SettingsService {
                 const cachedSettings = await storageService.getSettingsFromStorage(this.accountId, this.sdkKey, !this.isEdgeEnvironment);
                 // if cached settings are found, return the cached settings
                 if (cachedSettings && !isEmptyObject(cachedSettings)) {
-                    this.logManager.info(buildMessage(InfoLogMessagesEnum.SETTINGS_FETCH_FROM_CACHE));
+                    this.logManager.infoLog('SETTINGS_FETCH_FROM_CACHE', {}, {});
                     deferredObject.resolve(cachedSettings);
                 }
                 else {
                     // if no cached settings are found, fetch fresh settings from server
-                    this.logManager.info(buildMessage(InfoLogMessagesEnum.SETTINGS_CACHE_MISS));
+                    this.logManager.infoLog('SETTINGS_CACHE_MISS', {}, {});
                     const freshSettings = await this.fetchSettings();
                     const normalizedSettings = await this.normalizeSettings(freshSettings);
                     // check if the settings are valid
                     this.isSettingsValid = new SettingsSchema().isSettingsValid(normalizedSettings);
                     if (this.isSettingsValid) {
                         // if settings are valid, set the settings in storage
-                        this.logManager.info(buildMessage(InfoLogMessagesEnum.SETTINGS_FETCH_SUCCESS));
+                        this.logManager.infoLog('SETTINGS_FETCH_SUCCESS', {}, {});
                         await storageService.setSettingsInStorage(this.accountId, this.sdkKey, normalizedSettings);
                         deferredObject.resolve(normalizedSettings);
                     }
@@ -250,7 +248,7 @@ export class SettingsService {
                 const normalizedSettings = await this.normalizeSettings(freshSettings);
                 this.isSettingsValid = new SettingsSchema().isSettingsValid(normalizedSettings);
                 if (this.isSettingsValid) {
-                    this.logManager.info(buildMessage(InfoLogMessagesEnum.SETTINGS_FETCH_SUCCESS));
+                    this.logManager.infoLog('SETTINGS_FETCH_SUCCESS', {}, {});
                     deferredObject.resolve(normalizedSettings);
                 }
                 else {

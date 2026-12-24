@@ -20,4 +20,5 @@ export enum DebuggerCategoryEnum {
   INITIALIZATION = 'initialization',
   RETRY = 'retry',
   ERROR = 'error',
+  TROUBLESHOOTING = 'troubleshooting',
 }

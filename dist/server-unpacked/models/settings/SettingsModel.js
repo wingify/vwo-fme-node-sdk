@@ -77,6 +77,10 @@ var SettingsModel = /** @class */ (function () {
                 _this.holdouts.push(new HoldoutModel_1.HoldoutModel().modelFromDictionary(holdout));
             });
         }
+        // Parse troubleshooting configuration if present in settings
+        if (settings.troubleshooting) {
+            this.troubleshootingConfiguration = settings.troubleshooting;
+        }
         // Initialize retired flags mapping when settings provide an object map (flag key → event names)
         if ((0, DataTypeUtil_1.isObject)(settings.retiredFlagKeys)) {
             this.retiredFlagKeys = settings.retiredFlagKeys;
@@ -127,6 +131,25 @@ var SettingsModel = /** @class */ (function () {
     };
     SettingsModel.prototype.getIsTrackingUsageEnabled = function () {
         return this.isMAU === true;
+    };
+    /**
+     * Gets the troubleshooting configuration from settings.
+     *
+     * @returns {object | undefined} The troubleshooting config object or undefined if not present
+     */
+    SettingsModel.prototype.getTroubleshootingConfig = function () {
+        return this.troubleshootingConfiguration;
+    };
+    /**
+     * Checks if troubleshooting mode is enabled in settings.
+     * The server turns the mode on with isEnabled. enabledAt records when that happened
+     * and does not expire the mode. userIds only filters who is uploaded.
+     *
+     * @returns {boolean} True when isEnabled is strictly true
+     */
+    SettingsModel.prototype.isTroubleshootingEnabled = function () {
+        var _a;
+        return ((_a = this.troubleshootingConfiguration) === null || _a === void 0 ? void 0 : _a.isEnabled) === true;
     };
     /**
      * Gets the retired flags mapping containing flag keys and their associated events.

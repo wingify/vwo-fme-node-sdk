@@ -46,6 +46,7 @@ var uuid_1 = require("uuid");
 var Logger_1 = require("../Logger");
 var TransportManager_1 = require("./TransportManager");
 var DataTypeUtil_1 = require("../../../utils/DataTypeUtil");
+var UuidUtil_1 = require("../../../utils/UuidUtil");
 var LogLevelEnum_1 = require("../enums/LogLevelEnum");
 var LogMessageUtil_1 = require("../../../utils/LogMessageUtil");
 var log_messages_1 = require("../../../enums/log-messages");
@@ -53,6 +54,17 @@ var DebuggerCategoryEnum_1 = require("../../../enums/DebuggerCategoryEnum");
 var DebuggerServiceUtil_1 = require("../../../utils/DebuggerServiceUtil");
 var FunctionUtil_1 = require("../../../utils/FunctionUtil");
 var constants_1 = require("../../../constants");
+// Queue and network logs are written while an event is being sent.
+// Sending those again calls the same path and overflows the stack.
+var troubleshootingFeedbackLogKeys = new Set([
+    'EVENT_QUEUE',
+    'EVENT_BATCH_BEFORE_FLUSHING',
+    'EVENT_BATCH_After_FLUSHING',
+    'BATCH_QUEUE_EMPTY',
+    'NETWORK_CALL_SUCCESS',
+    'IMPRESSION_BATCH_SUCCESS',
+    'IMPRESSION_BATCH_FAILED',
+]);
 /**
  * LogManager class provides logging functionality with support for multiple transports.
  * It is designed as a singleton to ensure a single instance throughout the application.
@@ -70,6 +82,8 @@ var LogManager = /** @class */ (function (_super) {
         _this.level = LogLevelEnum_1.LogLevelEnum.ERROR; // Default logging level
         _this.prefix = constants_1.Constants.LOG_PREFIX; // Default prefix for log messages
         _this.shouldLogToStandardOutput = false;
+        // Counts an in-progress troubleshooting send so a log inside that send stays local.
+        _this.troubleshootingSendDepth = 0;
         _this.config = config;
         // Initialize configuration with defaults or provided values
         _this.config.name = config.name || _this.name;
@@ -152,6 +166,72 @@ var LogManager = /** @class */ (function (_super) {
         this.transportManager.log(LogLevelEnum_1.LogLevelEnum.ERROR, message);
     };
     /**
+     * Checks if troubleshooting mode is active and the log should be sent to DaCDN.
+     * The server turns the mode on with isEnabled. enabledAt is when that happened
+     * and does not expire the mode. A userIds list, when present, limits who is uploaded.
+     *
+     * @param messageTemplateKey - The shared log template key
+     * @param userUuid - The UUID of the user for filtering (optional for non-user logs)
+     * @returns {boolean} True if the log should be sent, false otherwise
+     */
+    LogManager.prototype.shouldSendTroubleshootingLog = function (messageTemplateKey, userUuid) {
+        var _a, _b;
+        // A log written while another troubleshooting event is being built must stay local.
+        if (this.troubleshootingSendDepth > 0) {
+            return false;
+        }
+        // Queue and network success logs are produced by the send itself.
+        if (troubleshootingFeedbackLogKeys.has(messageTemplateKey)) {
+            return false;
+        }
+        var troubleshootingConfiguration = (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getSettings()) === null || _b === void 0 ? void 0 : _b.getTroubleshootingConfig();
+        // Absent config, or isEnabled other than true, means the mode is off.
+        if (!troubleshootingConfiguration || troubleshootingConfiguration.isEnabled !== true) {
+            return false;
+        }
+        var userIds = troubleshootingConfiguration.userIds;
+        // Omitted, null, or empty userIds means send for every user.
+        if (!(0, DataTypeUtil_1.isArray)(userIds) || userIds.length === 0) {
+            return true;
+        }
+        // Logs with no user uuid are account-level. Send them without checking the list.
+        // Their uuid is created later from the account id and SDK key.
+        if (!userUuid) {
+            return true;
+        }
+        // Only send user logs when that uuid, or its rollout-style hash, is in the filter list.
+        return this.doesUserMatchTroubleshootingFilter(userUuid, userIds);
+    };
+    /**
+     * Checks whether a user uuid is allowed by the troubleshooting userIds list.
+     * A normal uuid is compared as-is. A valid web visitor id is also hashed,
+     * the same way rollout force-user lists store ids, so a re-hashed settings
+     * value still matches.
+     *
+     * @param userUuid - The uuid on the troubleshooting log.
+     * @param userIds - The hashed or raw ids from settings.
+     * @returns {boolean} True when the user is in the list.
+     */
+    LogManager.prototype.doesUserMatchTroubleshootingFilter = function (userUuid, userIds) {
+        var _a, _b;
+        // Settings may already contain the same uuid the log is using.
+        if (userIds.includes(userUuid)) {
+            return true;
+        }
+        // A valid D/J web visitor id is hashed again for this comparison only.
+        if (!(0, UuidUtil_1.isWebUuid)(userUuid)) {
+            return false;
+        }
+        var accountId = (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getSettings()) === null || _b === void 0 ? void 0 : _b.getAccountId();
+        // Without an account id the web visitor id cannot be hashed.
+        if ((0, DataTypeUtil_1.isUndefined)(accountId) || (0, DataTypeUtil_1.isNull)(accountId) || ((0, DataTypeUtil_1.isString)(accountId) && accountId.length === 0)) {
+            return false;
+        }
+        var hashedWebVisitorUuid = (0, UuidUtil_1.getUUID)(userUuid, String(accountId));
+        // Rollout force lists store this hash, and troubleshooting settings may too.
+        return userIds.includes(hashedWebVisitorUuid);
+    };
+    /**
      * Middleware method that stores error in DebuggerService and logs it.
      * @param {boolean} shouldSendToWingify - Whether to send the error to Wingify.
      * @param {string} category - The category of the error.
@@ -171,6 +251,90 @@ var LogManager = /** @class */ (function (_super) {
         }
         catch (err) {
             console.error('Got error while logging error' + (0, FunctionUtil_1.getFormattedErrorMessage)(err));
+        }
+    };
+    /**
+     * Logs a debug-level message locally and optionally sends it to DaCDN for troubleshooting.
+     * The message is always printed to local console regardless of troubleshooting mode.
+     * Sends to DaCDN only when troubleshooting mode is active and applicable to the user.
+     *
+     * @param messageTemplateKey - The message template key from shared log messages
+     * @param templateData - Data to populate the message template variables
+     * @param eventMetadata - Event metadata including API name, user UUID, session ID, etc.
+     */
+    LogManager.prototype.debugLog = function (messageTemplateKey, templateData, eventMetadata) {
+        if (templateData === void 0) { templateData = {}; }
+        if (eventMetadata === void 0) { eventMetadata = {}; }
+        try {
+            // Resolve the shared template the same way errorLog does, then fill placeholders.
+            // Fall back to the other level so a debug key logged at info still prints the sentence.
+            var resolvedMessageTemplate = log_messages_1.DebugLogMessagesEnum[messageTemplateKey] || log_messages_1.InfoLogMessagesEnum[messageTemplateKey] || messageTemplateKey;
+            var formattedMessage = (0, LogMessageUtil_1.buildMessage)(resolvedMessageTemplate, templateData);
+            // Always print debug message locally
+            this.debug(formattedMessage);
+            // Prefer explicit metadata, then a uuid already present in the log data
+            var userUuid = eventMetadata.uuid || templateData.uuid;
+            var shouldSendToServer = this.shouldSendTroubleshootingLog(messageTemplateKey, userUuid);
+            // Send to DaCDN only if troubleshooting mode allows it
+            if (shouldSendToServer && this.serviceContainer) {
+                this.sendTroubleshootingLogToWingify(messageTemplateKey, formattedMessage, templateData, eventMetadata, LogLevelEnum_1.LogLevelEnum.DEBUG);
+            }
+        }
+        catch (err) {
+            console.error('Got error while logging debug message: ' + (0, FunctionUtil_1.getFormattedErrorMessage)(err));
+        }
+    };
+    /**
+     * Logs an info-level message locally and optionally sends it to DaCDN for troubleshooting.
+     * The message is always printed to local console regardless of troubleshooting mode.
+     * Sends to DaCDN only when troubleshooting mode is active and applicable to the user.
+     *
+     * @param messageTemplateKey - The message template key from shared log messages
+     * @param templateData - Data to populate the message template variables
+     * @param eventMetadata - Event metadata including API name, user UUID, session ID, etc.
+     */
+    LogManager.prototype.infoLog = function (messageTemplateKey, templateData, eventMetadata) {
+        if (templateData === void 0) { templateData = {}; }
+        if (eventMetadata === void 0) { eventMetadata = {}; }
+        try {
+            // Resolve the shared template the same way errorLog does, then fill placeholders.
+            // Fall back to the other level so an info key logged at debug still prints the sentence.
+            var resolvedMessageTemplate = log_messages_1.InfoLogMessagesEnum[messageTemplateKey] || log_messages_1.DebugLogMessagesEnum[messageTemplateKey] || messageTemplateKey;
+            var formattedMessage = (0, LogMessageUtil_1.buildMessage)(resolvedMessageTemplate, templateData);
+            // Always print info message locally
+            this.info(formattedMessage);
+            // Prefer explicit metadata, then a uuid already present in the log data
+            var userUuid = eventMetadata.uuid || templateData.uuid;
+            var shouldSendToServer = this.shouldSendTroubleshootingLog(messageTemplateKey, userUuid);
+            // Send to DaCDN only if troubleshooting mode allows it
+            if (shouldSendToServer && this.serviceContainer) {
+                this.sendTroubleshootingLogToWingify(messageTemplateKey, formattedMessage, templateData, eventMetadata, LogLevelEnum_1.LogLevelEnum.INFO);
+            }
+        }
+        catch (err) {
+            console.error('Got error while logging info message: ' + (0, FunctionUtil_1.getFormattedErrorMessage)(err));
+        }
+    };
+    /**
+     * Sends a troubleshooting log event to DaCDN via the vwo_sdkDebug endpoint.
+     * Constructs the payload with troubleshooting category and appropriate log level.
+     *
+     * @param messageTemplateKey - The message template key
+     * @param formattedMessage - The formatted message string
+     * @param templateData - Template variable data
+     * @param eventMetadata - Event metadata (API name, UUID, session ID, etc.)
+     * @param logLevel - The log level (DEBUG or INFO)
+     */
+    LogManager.prototype.sendTroubleshootingLogToWingify = function (messageTemplateKey, formattedMessage, templateData, eventMetadata, logLevel) {
+        // Construct the event payload with troubleshooting category
+        var eventPayload = __assign(__assign(__assign({}, eventMetadata), templateData), { msg_t: messageTemplateKey, msg: formattedMessage, lt: logLevel.toString(), cg: DebuggerCategoryEnum_1.DebuggerCategoryEnum.TROUBLESHOOTING });
+        // Hold the guard across the synchronous enqueue so nested logs are not sent.
+        this.troubleshootingSendDepth += 1;
+        try {
+            (0, DebuggerServiceUtil_1.sendDebugEventToWingify)(this.serviceContainer, eventPayload);
+        }
+        finally {
+            this.troubleshootingSendDepth -= 1;
         }
     };
     return LogManager;

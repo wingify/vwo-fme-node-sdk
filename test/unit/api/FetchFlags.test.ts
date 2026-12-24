@@ -31,6 +31,8 @@ import { SETTINGS_WITH_DIFFERENT_SALT } from '../../data/Settings';
 const mockLogManager = {
   info: jest.fn(),
   debug: jest.fn(),
+  infoLog: jest.fn(),
+  debugLog: jest.fn(),
   errorLog: jest.fn(),
   error: jest.fn(),
   injectServiceContainer: jest.fn(),

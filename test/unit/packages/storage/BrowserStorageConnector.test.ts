@@ -35,6 +35,8 @@ describe('BrowserStorageConnector.removeStoredDecisionData', () => {
     const logManager = {
       debug: jest.fn(),
       info: jest.fn(),
+      debugLog: jest.fn(),
+      infoLog: jest.fn(),
       errorLog: jest.fn(),
     } as unknown as LogManager;
 

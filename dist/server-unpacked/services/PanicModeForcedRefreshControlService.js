@@ -18,8 +18,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PanicModeForcedRefreshControlService = exports.SettingsControlApplyMode = void 0;
 var SdkControlWireKeys_1 = require("../constants/SdkControlWireKeys");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
-var log_messages_1 = require("../enums/log-messages");
 var SettingsControlApplyMode;
 (function (SettingsControlApplyMode) {
     /** Init / explicit fetch: apply sdkMetaInfo panic and refresh from this snapshot. */
@@ -94,8 +92,10 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
         var isStaleOrDuplicateSnapshot = this.isStaleSettingsSnapshot(snapshotTimestamp);
         if (isStaleOrDuplicateSnapshot) {
             if (this.logManager) {
-                this.logManager.info("[SETTINGS_SNAPSHOT_STALE] Rejecting stale/duplicate settings snapshot. " +
-                    "Incoming: ".concat(snapshotTimestamp, ", Last seen: ").concat(this.lastSettingsTimestamp));
+                this.logManager.infoLog('SETTINGS_SNAPSHOT_STALE', {
+                    incomingTimestamp: snapshotTimestamp,
+                    lastSeenTimestamp: this.lastSettingsTimestamp,
+                }, {});
             }
             result.isPanicModeActivated = this.isPanicModeActive;
             return result;
@@ -141,7 +141,7 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
                 result.shouldTriggerForceRefresh = true;
                 result.isRefreshFromPanicClear = true;
                 if (this.logManager) {
-                    this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
+                    this.logManager.infoLog('PANIC_MODE_CLEARED_VIA_RESPONSE', {}, {});
                 }
                 result.isPanicModeActivated = false;
             }
@@ -164,7 +164,7 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
                 result.shouldTriggerForceRefresh = true;
                 result.isRefreshFromPanicClear = true;
                 if (this.logManager) {
-                    this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
+                    this.logManager.infoLog('PANIC_MODE_CLEARED_VIA_RESPONSE', {}, {});
                 }
             }
             result.isPanicModeActivated = false;
@@ -215,11 +215,11 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
             if (isRefreshFromPanicClear) {
                 // Only claim the SDK is enabled when the post-refresh snapshot did not re-latch panic.
                 if (!this.isPanicModeActive) {
-                    this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SDK_REENABLED));
+                    this.logManager.infoLog('SDK_REENABLED', {}, {});
                 }
             }
             else {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.FORCE_REFRESH_COMPLETED));
+                this.logManager.infoLog('FORCE_REFRESH_COMPLETED', {}, {});
             }
         }
         this.isForcedSettingsRefreshInProgress = false;
@@ -270,11 +270,11 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
             this.clearAwaitingSettingsPanicOffPing();
             this.isPanicModeActive = true;
             if (wasPanicModeActive && this.lastPanicTimestamp !== normalizedPanicTimestamp && this.logManager) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_TIMESTAMP_UPDATED, { panicTs: normalizedPanicTimestamp }));
+                this.logManager.infoLog('PANIC_MODE_TIMESTAMP_UPDATED', { panicTs: normalizedPanicTimestamp }, {});
             }
             this.lastPanicTimestamp = normalizedPanicTimestamp;
             if (!wasPanicModeActive && this.logManager) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_ACTIVATED, { panicTs: normalizedPanicTimestamp }));
+                this.logManager.infoLog('PANIC_MODE_ACTIVATED', { panicTs: normalizedPanicTimestamp }, {});
             }
             this.notifyPanicStateChange(wasPanicModeActive);
         }
@@ -310,10 +310,10 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
         this.lastForceRefreshTimestamp = normalizedRefreshTimestamp;
         result.shouldTriggerForceRefresh = true;
         if (this.logManager) {
-            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.FORCE_REFRESH_TRIGGERED, {
+            this.logManager.infoLog('FORCE_REFRESH_TRIGGERED', {
                 source: 'settings',
                 refreshTs: normalizedRefreshTimestamp,
-            }));
+            }, {});
         }
     };
     /**
@@ -330,7 +330,7 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
             this.isPanicModeActive = false;
             this.notifyPanicStateChange(wasPanicModeActive);
             if (wasPanicModeActive && this.logManager) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
+                this.logManager.infoLog('PANIC_MODE_CLEARED_VIA_RESPONSE', {}, {});
             }
             return;
         }
@@ -344,7 +344,7 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
                     this.isPanicModeActive = false;
                     this.notifyPanicStateChange(wasPanicModeActive);
                     if (this.logManager) {
-                        this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
+                        this.logManager.infoLog('PANIC_MODE_CLEARED_VIA_RESPONSE', {}, {});
                     }
                 }
                 return;
@@ -352,11 +352,11 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
             this.clearAwaitingSettingsPanicOffPing();
             this.isPanicModeActive = true;
             if (wasPanicModeActive && this.logManager) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_TIMESTAMP_UPDATED, { panicTs: normalizedPanicTimestamp }));
+                this.logManager.infoLog('PANIC_MODE_TIMESTAMP_UPDATED', { panicTs: normalizedPanicTimestamp }, {});
             }
             this.lastPanicTimestamp = normalizedPanicTimestamp;
             if (!wasPanicModeActive && this.logManager) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_ACTIVATED, { panicTs: normalizedPanicTimestamp }));
+                this.logManager.infoLog('PANIC_MODE_ACTIVATED', { panicTs: normalizedPanicTimestamp }, {});
             }
             this.notifyPanicStateChange(wasPanicModeActive);
         }
@@ -365,7 +365,7 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
             this.isPanicModeActive = false;
             this.notifyPanicStateChange(wasPanicModeActive);
             if (wasPanicModeActive && this.logManager) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.PANIC_MODE_CLEARED_VIA_RESPONSE));
+                this.logManager.infoLog('PANIC_MODE_CLEARED_VIA_RESPONSE', {}, {});
             }
         }
     };
@@ -392,10 +392,10 @@ var PanicModeForcedRefreshControlService = /** @class */ (function () {
         this.lastForceRefreshTimestamp = normalizedForceRefreshTimestamp;
         result.shouldTriggerForceRefresh = true;
         if (this.logManager) {
-            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.FORCE_REFRESH_TRIGGERED, {
+            this.logManager.infoLog('FORCE_REFRESH_TRIGGERED', {
                 source: 'network response',
                 refreshTs: normalizedForceRefreshTimestamp,
-            }));
+            }, {});
         }
     };
     /**

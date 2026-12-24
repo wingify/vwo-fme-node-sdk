@@ -54,23 +54,31 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getUserId = getUserId;
 var AliasingUtil_1 = require("./AliasingUtil");
 var log_messages_1 = require("../enums/log-messages");
+var DataTypeUtil_1 = require("./DataTypeUtil");
 var LogMessageUtil_1 = require("./LogMessageUtil");
+var UuidUtil_1 = require("./UuidUtil");
 function getUserId(userId, isAliasingEnabled, serviceContainer) {
     return __awaiter(this, void 0, void 0, function () {
-        var alias, result;
-        return __generator(this, function (_a) {
-            switch (_a.label) {
+        var alias, result, resolvedUserId, accountId, userUuid;
+        var _a, _b;
+        return __generator(this, function (_c) {
+            switch (_c.label) {
                 case 0:
                     if (!isAliasingEnabled) return [3 /*break*/, 4];
                     if (!serviceContainer.getSettingsService().isGatewayServiceProvided) return [3 /*break*/, 2];
                     return [4 /*yield*/, AliasingUtil_1.AliasingUtil.getAlias(userId, serviceContainer)];
                 case 1:
-                    alias = _a.sent();
+                    alias = _c.sent();
                     result = alias.find(function (item) { return item.aliasId === userId; });
-                    serviceContainer
-                        .getLogManager()
-                        .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.ALIAS_ENABLED, { userId: result === null || result === void 0 ? void 0 : result.userId }));
-                    return [2 /*return*/, (result === null || result === void 0 ? void 0 : result.userId) || userId];
+                    resolvedUserId = (result === null || result === void 0 ? void 0 : result.userId) || userId;
+                    accountId = (_a = serviceContainer.getSettingsService().accountId) === null || _a === void 0 ? void 0 : _a.toString();
+                    userUuid = ((_b = serviceContainer.getSettings()) === null || _b === void 0 ? void 0 : _b.getIsWebConnectivityEnabled()) !== false && (0, UuidUtil_1.isWebUuid)(String(resolvedUserId))
+                        ? String(resolvedUserId)
+                        : (0, DataTypeUtil_1.isString)(accountId) && accountId.length > 0
+                            ? (0, UuidUtil_1.getUUID)(String(resolvedUserId), accountId)
+                            : undefined;
+                    serviceContainer.getLogManager().infoLog('ALIAS_ENABLED', { userId: resolvedUserId }, { uuid: userUuid });
+                    return [2 /*return*/, resolvedUserId];
                 case 2:
                     serviceContainer.getLogManager().error((0, LogMessageUtil_1.buildMessage)(log_messages_1.ErrorLogMessagesEnum.INVALID_GATEWAY_URL));
                     return [2 /*return*/, userId];

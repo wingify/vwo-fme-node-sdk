@@ -75,7 +75,6 @@ exports.FlagApi = exports.Flag = void 0;
 var StorageDecorator_1 = require("../decorators/StorageDecorator");
 var ApiEnum_1 = require("../enums/ApiEnum");
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
-var log_messages_1 = require("../enums/log-messages");
 var CampaignModel_1 = require("../models/campaign/CampaignModel");
 var VariableModel_1 = require("../models/campaign/VariableModel");
 var VariationModel_1 = require("../models/campaign/VariationModel");
@@ -86,7 +85,6 @@ var CampaignUtil_1 = require("../utils/CampaignUtil");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var DecisionUtil_1 = require("../utils/DecisionUtil");
 var FunctionUtil_1 = require("../utils/FunctionUtil");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 var FlagEvaluationReasonCodeEnum_1 = require("../enums/FlagEvaluationReasonCodeEnum");
 var FlagEvaluationReasonModel_1 = require("../models/FlagEvaluationReasonModel");
 var PromiseUtil_1 = require("../utils/PromiseUtil");
@@ -371,11 +369,11 @@ var FlagApi = /** @class */ (function () {
                         if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 11];
                         holdout = applicableHoldouts_1[_i];
                         if (!storedIsInHoldoutId.includes(holdout.getId())) return [3 /*break*/, 10];
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_HOLDOUT_DECISION_FOUND, {
+                        serviceContainer.getLogManager().infoLog('STORED_HOLDOUT_DECISION_FOUND', {
                             featureKey: featureKey,
                             userId: context.getId(),
                             holdoutId: storedIsInHoldoutId,
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         return [4 /*yield*/, (0, HoldoutUtil_1.getMatchedHoldouts)(serviceContainer, feature, context, storedData)];
                     case 5:
                         _b = _26.sent(), matchedHoldouts = _b.matchedHoldouts, notMatchedHoldouts = _b.notMatchedHoldouts, holdoutPayloads = _b.holdoutPayloads;
@@ -433,13 +431,13 @@ var FlagApi = /** @class */ (function () {
                             .getSettings()
                             .getCampaigns()
                             .find(function (campaign) { return campaign.getKey() === storedData.experimentKey; });
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
+                        serviceContainer.getLogManager().infoLog('STORED_VARIATION_FOUND', {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
                             ruleType: storedCampaign ? (0, CampaignUtil_1.getRuleTypeLabel)(storedCampaign) : 'experiment',
                             experimentType: 'experiment',
                             experimentKey: storedData.experimentKey,
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         decision.isUserPartOfCampaign = true;
                         // network calls for holdouts that are newly added in settings and are not present in storage
                         return [4 /*yield*/, (0, HoldoutUtil_1.sendNetworkCallsForNotInHoldouts)(serviceContainer, feature, context, decision, storedData, storageService)];
@@ -471,17 +469,17 @@ var FlagApi = /** @class */ (function () {
                         if (!((storedData === null || storedData === void 0 ? void 0 : storedData.rolloutKey) && (storedData === null || storedData === void 0 ? void 0 : storedData.rolloutId))) return [3 /*break*/, 16];
                         variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.rolloutKey, storedData.rolloutVariationId);
                         if (!variation) return [3 /*break*/, 16];
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
+                        serviceContainer.getLogManager().infoLog('STORED_VARIATION_FOUND', {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
                             ruleType: 'rollout',
                             experimentType: 'rollout',
                             experimentKey: storedData.rolloutKey,
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         decision.isUserPartOfCampaign = true;
-                        serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_ROLLOUT_PASSED, {
+                        serviceContainer.getLogManager().debugLog('EXPERIMENTS_EVALUATION_WHEN_ROLLOUT_PASSED', {
                             userId: context.getId(),
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         return [4 /*yield*/, (0, HoldoutUtil_1.sendNetworkCallsForNotInHoldouts)(serviceContainer, feature, context, decision, storedData, storageService)];
                     case 15:
                         updatedNotInHoldoutIds = _26.sent();
@@ -548,11 +546,11 @@ var FlagApi = /** @class */ (function () {
                         if (!(matchedHoldouts !== null && matchedHoldouts.length > 0)) return [3 /*break*/, 27];
                         qualifiedHoldoutNames = matchedHoldouts.map(function (holdout) { return holdout.getName(); }).join(',');
                         decision.holdoutIDs = matchedHoldouts.map(function (holdout) { return holdout.getId(); });
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_IN_HOLDOUT_GROUP, {
+                        serviceContainer.getLogManager().infoLog('USER_IN_HOLDOUT_GROUP', {
                             userId: context.getId(),
                             holdoutGroupName: qualifiedHoldoutNames,
                             featureKey: featureKey,
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         holdoutResult = void 0;
                         _e = 0, holdoutEvaluations_1 = holdoutEvaluations;
                         _26.label = 19;
@@ -616,10 +614,10 @@ var FlagApi = /** @class */ (function () {
                         deferredObject.resolve(FlagApi.prepareFlagForExposeResult(new Flag(false, context.getSessionId(), context.getUuid(), new VariationModel_1.VariationModel()), serviceContainer, context, featureKey, isImpressionDispatchEnabled));
                         return [2 /*return*/, deferredObject.promise];
                     case 27:
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_NOT_EXCLUDED_DUE_TO_HOLDOUT, {
+                        serviceContainer.getLogManager().infoLog('USER_NOT_EXCLUDED_DUE_TO_HOLDOUT', {
                             featureKey: featureKey,
                             userId: context.getId(),
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         _j = 0, holdoutEvaluations_2 = holdoutEvaluations;
                         _26.label = 28;
                     case 28:
@@ -869,7 +867,7 @@ var FlagApi = /** @class */ (function () {
                         if (rollOutRules.length === 0) {
                             serviceContainer
                                 .getLogManager()
-                                .debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT));
+                                .debugLog('EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT', {}, { uuid: context.getUuid(), sId: context.getSessionId() });
                             shouldCheckForExperimentsRules = true;
                         }
                         _26.label = 60;
@@ -1089,11 +1087,11 @@ var FlagApi = /** @class */ (function () {
                         }
                         if (!((_22 = feature.getImpactCampaign()) === null || _22 === void 0 ? void 0 : _22.getCampaignId())) return [3 /*break*/, 88];
                         if (isImpressionDispatchEnabled) {
-                            serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.IMPACT_ANALYSIS, {
+                            serviceContainer.getLogManager().infoLog('IMPACT_ANALYSIS', {
                                 userId: context.getId(),
                                 featureKey: featureKey,
                                 status: isEnabled ? 'enabled' : 'disabled',
-                            }));
+                            }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         }
                         if (!shouldFireImpressionEvents) return [3 /*break*/, 88];
                         (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
@@ -1351,11 +1349,11 @@ function sendTrackingUsage(serviceContainer_1, context_1, isTrackingUsageEnabled
                     if (!shouldFireImpressionEvents && eventDispatchPolicy.shouldDispatchImpressions && !isTrackingSuppressed)
                         return [2 /*return*/];
                     trackingPayload = (0, NetworkUtil_1.getTrackingUsagePayloadData)(serviceContainer, context);
-                    serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USAGE_TRACKING_CALL_SENT, {
+                    serviceContainer.getLogManager().infoLog('USAGE_TRACKING_CALL_SENT', {
                         accountId: serviceContainer.getSettingsService().accountId.toString(),
                         userId: context.getId(),
                         featureKey: featureKey,
-                    }));
+                    }, { uuid: context.getUuid(), sId: context.getSessionId() });
                     if (!serviceContainer.getBatchEventsQueue()) return [3 /*break*/, 1];
                     serviceContainer.getBatchEventsQueue().enqueue(trackingPayload);
                     return [3 /*break*/, 8];

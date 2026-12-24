@@ -124,6 +124,14 @@ var SettingsSchema = /** @class */ (function () {
                 panic: (0, superstruct_1.optional)((0, superstruct_1.union)([(0, superstruct_1.number)(), (0, superstruct_1.string)()])),
                 refresh: (0, superstruct_1.optional)((0, superstruct_1.union)([(0, superstruct_1.number)(), (0, superstruct_1.string)()])),
             })),
+            // Wire key is troubleshooting. Mode is on only when isEnabled is true.
+            // userIds are pre-computed UUIDs. Omitted, null, or empty sends for every log.
+            // enabledAt is when the mode was turned on. It is not an expiry.
+            troubleshooting: (0, superstruct_1.optional)((0, superstruct_1.type)({
+                isEnabled: (0, superstruct_1.optional)((0, superstruct_1.nullable)((0, superstruct_1.boolean)())),
+                enabledAt: (0, superstruct_1.optional)((0, superstruct_1.nullable)((0, superstruct_1.union)([(0, superstruct_1.number)(), (0, superstruct_1.string)()]))),
+                userIds: (0, superstruct_1.optional)((0, superstruct_1.nullable)((0, superstruct_1.array)((0, superstruct_1.string)()))),
+            })),
             pollInterval: (0, superstruct_1.optional)((0, superstruct_1.number)()),
         });
     };

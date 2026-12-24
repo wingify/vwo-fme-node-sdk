@@ -4,6 +4,7 @@ exports.getRandomUUID = getRandomUUID;
 exports.getUUID = getUUID;
 exports.generateUUID = generateUUID;
 exports.isWebUuid = isWebUuid;
+exports.resolveUserUuid = resolveUserUuid;
 /**
  * Copyright 2024-2026 Wingify Software Pvt. Ltd.
  *
@@ -81,5 +82,25 @@ function isWebUuid(id) {
         return false;
     }
     return /^[DJ][0-9A-Fa-f]{32}$/.test(id);
+}
+/**
+ * Resolves the uuid used for a user id.
+ * A web visitor id is returned as-is when web connectivity is on.
+ * Every other id is hashed with the account id.
+ * This matches the uuid getFlag puts on troubleshooting logs.
+ *
+ * @param userId - The raw user id from context.
+ * @param accountId - The account id used to hash a normal user id.
+ * @param isWebConnectivityEnabled - Settings flag. Anything other than false keeps web connectivity on.
+ * @returns The uuid used for bucketing, events, and troubleshooting filters.
+ */
+function resolveUserUuid(userId, accountId, isWebConnectivityEnabled) {
+    // Web connectivity stays on unless settings explicitly turn it off.
+    if (isWebConnectivityEnabled !== false && isWebUuid(userId)) {
+        // A web visitor id is already the uuid. Do not hash it.
+        return userId;
+    }
+    // A normal user id is hashed with the account id.
+    return getUUID(userId, accountId);
 }
 //# sourceMappingURL=UuidUtil.js.map

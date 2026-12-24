@@ -56,9 +56,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BatchEventsQueue = void 0;
 var constants_1 = require("../constants");
+var ApiEnum_1 = require("../enums/ApiEnum");
+var EventEnum_1 = require("../enums/EventEnum");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
-var log_messages_1 = require("../enums/log-messages");
 var BatchEventsDispatcher_1 = __importDefault(require("../utils/BatchEventsDispatcher"));
 var SDKMetaUtil_1 = require("../utils/SDKMetaUtil");
 var QaAssistantChannel_1 = require("../utils/QaAssistantChannel");
@@ -82,11 +82,11 @@ var BatchEventsQueue = /** @class */ (function () {
         else {
             this.requestTimeInterval = constants_1.Constants.DEFAULT_REQUEST_TIME_INTERVAL;
             if (!this.isEdgeEnvironment) {
-                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENT_BATCH_DEFAULTS, {
+                this.logManager.infoLog('EVENT_BATCH_DEFAULTS', {
                     parameter: 'requestTimeInterval',
                     minLimit: 0,
                     defaultValue: this.requestTimeInterval.toString(),
-                }));
+                }, {});
             }
         }
         if ((0, DataTypeUtil_1.isNumber)(config.eventsPerRequest) &&
@@ -96,18 +96,18 @@ var BatchEventsQueue = /** @class */ (function () {
         }
         else if (config.eventsPerRequest > constants_1.Constants.MAX_EVENTS_PER_REQUEST) {
             this.eventsPerRequest = constants_1.Constants.MAX_EVENTS_PER_REQUEST;
-            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENT_BATCH_MAX_LIMIT, {
+            this.logManager.infoLog('EVENT_BATCH_MAX_LIMIT', {
                 parameter: 'eventsPerRequest',
                 maxLimit: constants_1.Constants.MAX_EVENTS_PER_REQUEST.toString(),
-            }));
+            }, {});
         }
         else {
             this.eventsPerRequest = constants_1.Constants.DEFAULT_EVENTS_PER_REQUEST;
-            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENT_BATCH_DEFAULTS, {
+            this.logManager.infoLog('EVENT_BATCH_DEFAULTS', {
                 parameter: 'eventsPerRequest',
                 minLimit: 0,
                 defaultValue: this.eventsPerRequest.toString(),
-            }));
+            }, {});
         }
         this.flushCallback = (0, DataTypeUtil_1.isFunction)(config.flushCallback) ? config.flushCallback : function () { };
         this.accountId = config.accountId;
@@ -121,25 +121,25 @@ var BatchEventsQueue = /** @class */ (function () {
      * @param payload - The event to enqueue
      */
     BatchEventsQueue.prototype.enqueue = function (payload) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+        var _a, _b, _c, _d, _e, _f;
         // Block enqueue while panic mode is active — the event must not be queued or dispatched.
+        var queuedEventDetails = this.getQueuedEventLogDetails(payload);
         if ((_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getPanicModeForcedRefreshControlService()) === null || _b === void 0 ? void 0 : _b.isPanicModeActivated()) {
-            var eventName = (_f = (_e = (_d = (_c = payload === null || payload === void 0 ? void 0 : payload.d) === null || _c === void 0 ? void 0 : _c.event) === null || _d === void 0 ? void 0 : _d.props) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : 'event';
-            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: eventName }));
+            this.logManager.infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: queuedEventDetails.apiName }, queuedEventDetails.eventMetadata);
             return;
         }
         // In QA mode, show the event in the QA panel.
         // Do not add it to the queue, so it is not sent to DaCDN later.
-        if ((_h = (_g = this.serviceContainer) === null || _g === void 0 ? void 0 : _g.isQaMode) === null || _h === void 0 ? void 0 : _h.call(_g)) {
-            (0, QaAssistantChannel_1.notifyQaDacdnEvent)(this.serviceContainer, (_k = (_j = payload === null || payload === void 0 ? void 0 : payload.d) === null || _j === void 0 ? void 0 : _j.event) === null || _k === void 0 ? void 0 : _k.name, payload);
+        if ((_d = (_c = this.serviceContainer) === null || _c === void 0 ? void 0 : _c.isQaMode) === null || _d === void 0 ? void 0 : _d.call(_c)) {
+            (0, QaAssistantChannel_1.notifyQaDacdnEvent)(this.serviceContainer, (_f = (_e = payload === null || payload === void 0 ? void 0 : payload.d) === null || _e === void 0 ? void 0 : _e.event) === null || _f === void 0 ? void 0 : _f.name, payload);
             return;
         }
         // Enqueue the event in the queue
         this.queue.push(payload);
-        this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENT_QUEUE, {
+        this.logManager.infoLog('EVENT_QUEUE', {
             queueType: 'batch',
             event: JSON.stringify(payload),
-        }));
+        }, { uuid: queuedEventDetails.userUuid, sId: queuedEventDetails.sessionId });
         // In edge environments, automatic batching/timer is skipped; flushing is expected to be triggered manually
         if (!this.isEdgeEnvironment && !this.timer) {
             // Create a new batch timer if it is not already created during the enqueue operation
@@ -163,31 +163,31 @@ var BatchEventsQueue = /** @class */ (function () {
                 switch (_a.label) {
                     case 0:
                         if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: 'flushEvents' }));
+                            this.logManager.infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: ApiEnum_1.ApiEnum.FLUSH_EVENTS }, { an: ApiEnum_1.ApiEnum.FLUSH_EVENTS });
                             discardedCount = this.discardQueuedEvents();
                             if (discardedCount > 0) {
-                                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENTS_DISCARDED_DUE_TO_PANIC_MODE, { count: discardedCount }));
+                                this.logManager.infoLog('EVENTS_DISCARDED_DUE_TO_PANIC_MODE', { count: discardedCount }, {});
                             }
                             return [2 /*return*/, new Promise(function (resolve) {
                                     resolve({ status: 'success', events: [] });
                                 })];
                         }
                         if (!this.queue.length) return [3 /*break*/, 2];
-                        this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.EVENT_BATCH_BEFORE_FLUSHING, {
+                        this.logManager.debugLog('EVENT_BATCH_BEFORE_FLUSHING', {
                             manually: manual ? 'manually' : '',
                             length: this.queue.length,
                             accountId: this.accountId,
                             timer: manual ? 'Timer will be cleared and registered again' : '',
-                        }));
+                        }, {});
                         tempQueue_1 = manual
                             ? this.queue.splice(0, this.queue.length) // drain everything if manual flush
                             : this.queue.splice(0, this.eventsPerRequest);
                         // Panic can latch after flush started (TTS-3132). Do not send events already drained.
                         if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                            this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: 'flushEvents' }));
+                            this.logManager.infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: ApiEnum_1.ApiEnum.FLUSH_EVENTS }, { an: ApiEnum_1.ApiEnum.FLUSH_EVENTS });
                             discardedCount = this.discardQueuedEvents();
                             if (discardedCount > 0) {
-                                this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENTS_DISCARDED_DUE_TO_PANIC_MODE, { count: discardedCount }));
+                                this.logManager.infoLog('EVENTS_DISCARDED_DUE_TO_PANIC_MODE', { count: discardedCount }, {});
                             }
                             return [2 /*return*/, { status: 'success', events: [] }];
                         }
@@ -201,10 +201,10 @@ var BatchEventsQueue = /** @class */ (function () {
                             }))
                                 .then(function (result) {
                                 if (result.status === 'success') {
-                                    _this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENT_BATCH_After_FLUSHING, {
+                                    _this.logManager.infoLog('EVENT_BATCH_After_FLUSHING', {
                                         manually: manual ? 'manually' : '',
                                         length: tempQueue_1.length,
-                                    }));
+                                    }, {});
                                     return result;
                                 }
                                 else {
@@ -220,7 +220,7 @@ var BatchEventsQueue = /** @class */ (function () {
                             })];
                     case 1: return [2 /*return*/, _a.sent()];
                     case 2:
-                        this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.BATCH_QUEUE_EMPTY));
+                        this.logManager.debugLog('BATCH_QUEUE_EMPTY', {}, {});
                         return [2 /*return*/, new Promise(function (resolve) {
                                 resolve({ status: 'success', events: [] });
                             })];
@@ -274,7 +274,46 @@ var BatchEventsQueue = /** @class */ (function () {
         return discardedCount;
     };
     /**
-     * Flushes the queue and clears the timer
+     * Reads the API name, user UUID, and session id already stored on a queued event.
+     * @param payload - The event payload about to be queued.
+     * @returns The real API name when the event belongs to one, plus the user fields for the log.
+     */
+    BatchEventsQueue.prototype.getQueuedEventLogDetails = function (payload) {
+        var eventBody = (0, DataTypeUtil_1.isObject)(payload === null || payload === void 0 ? void 0 : payload.d) ? payload.d : {};
+        var eventRecord = (0, DataTypeUtil_1.isObject)(eventBody.event) ? eventBody.event : {};
+        var eventName = (0, DataTypeUtil_1.isString)(eventRecord.name) ? eventRecord.name : undefined;
+        // Map only events that belong to a real client API. Internal events omit an.
+        var apiName;
+        if (eventName === EventEnum_1.EventEnum.VARIATION_SHOWN ||
+            eventName === EventEnum_1.EventEnum.HOLDOUT ||
+            eventName === EventEnum_1.EventEnum.USER_EVALUATED) {
+            apiName = ApiEnum_1.ApiEnum.GET_FLAG;
+        }
+        else if (eventName === EventEnum_1.EventEnum.SYNC_VISITOR_PROP) {
+            apiName = ApiEnum_1.ApiEnum.SET_ATTRIBUTE;
+        }
+        else if (eventName === EventEnum_1.EventEnum.INIT_CALLED) {
+            apiName = ApiEnum_1.ApiEnum.INIT;
+        }
+        else if ((0, DataTypeUtil_1.isString)(eventName) &&
+            eventName !== EventEnum_1.EventEnum.DEBUGGER_EVENT &&
+            eventName !== EventEnum_1.EventEnum.LOG_EVENT &&
+            eventName !== EventEnum_1.EventEnum.COLLECT_CONTROL_PING &&
+            eventName !== EventEnum_1.EventEnum.USAGE_STATS) {
+            apiName = ApiEnum_1.ApiEnum.TRACK_EVENT;
+        }
+        var userUuid = (0, DataTypeUtil_1.isString)(eventBody.visId) ? eventBody.visId : undefined;
+        var sessionId = (0, DataTypeUtil_1.isNumber)(eventBody.sessionId) ? eventBody.sessionId : undefined;
+        var eventMetadata = { uuid: userUuid, sId: sessionId };
+        // an is sent only when this event maps to a real API name
+        if ((0, DataTypeUtil_1.isString)(apiName)) {
+            eventMetadata.an = apiName;
+        }
+        return { apiName: apiName, userUuid: userUuid, sessionId: sessionId, eventMetadata: eventMetadata };
+    };
+    /**
+     * Flushes the queue and clears the timer.
+     * @returns The flush result from the batch dispatcher.
      */
     BatchEventsQueue.prototype.flushAndClearTimer = function () {
         return __awaiter(this, void 0, void 0, function () {

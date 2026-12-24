@@ -23,7 +23,7 @@ import { Storage } from './packages/storage';
 import { IWingifyClient, WingifyClient } from './WingifyClient';
 import { SettingsService } from './services/SettingsService';
 
-import { DebugLogMessagesEnum, ErrorLogMessagesEnum, InfoLogMessagesEnum } from './enums/log-messages';
+import { ErrorLogMessagesEnum } from './enums/log-messages';
 import { IWingifyOptions } from './models/WingifyOptionsModel';
 import { isEmptyObject, isNumber, isString } from './utils/DataTypeUtil';
 import { cloneObject, getFormattedErrorMessage } from './utils/FunctionUtil';
@@ -129,10 +129,12 @@ export class WingifyBuilder implements IWingifyBuilder {
       this.options?.browserConfig?.networkTransportMode ?? NetworkTransportModeEnum.SEND_BEACON,
     );
 
-    this.logManager.debug(
-      buildMessage(DebugLogMessagesEnum.SERVICE_INITIALIZED, {
+    this.logManager.debugLog(
+      'SERVICE_INITIALIZED',
+      {
         service: Constants.NETWORK_LAYER_NAME,
-      }),
+      },
+      {},
     );
     this.defaultServiceContainer.setNetworkManager(this.networkManager);
     // Inject before initPolling so early init errorLogs (e.g. INVALID_POLLING_CONFIGURATION)
@@ -162,7 +164,7 @@ export class WingifyBuilder implements IWingifyBuilder {
     }
     if (this.options.batchEventData) {
       if (this.settingFileManager.isGatewayServiceProvided) {
-        this.logManager.info(buildMessage(InfoLogMessagesEnum.GATEWAY_AND_BATCH_EVENTS_CONFIG_MISMATCH));
+        this.logManager.infoLog('GATEWAY_AND_BATCH_EVENTS_CONFIG_MISMATCH', {}, {});
       } else {
         if (
           (!isNumber(this.options.batchEventData.eventsPerRequest) ||
@@ -216,7 +218,7 @@ export class WingifyBuilder implements IWingifyBuilder {
     try {
       // Use cached settings if available and not forced to fetch
       if (this.settings) {
-        this.logManager.info('Using already fetched and cached settings');
+        this.logManager.infoLog('USING_ALREADY_FETCHED_SETTINGS', {}, {});
         deferredObject.resolve(this.settings);
       } else {
         // Fetch settings if not cached
@@ -265,13 +267,15 @@ export class WingifyBuilder implements IWingifyBuilder {
           this.logManager,
         ),
       );
-      this.logManager.debug(
-        buildMessage(DebugLogMessagesEnum.SERVICE_INITIALIZED, {
+      this.logManager.debugLog(
+        'SERVICE_INITIALIZED',
+        {
           service:
             this.options?.clientStorage?.provider === sessionStorage
               ? Constants.SESSION_STORAGE_NAME
               : Constants.LOCAL_STORAGE_NAME,
-        }),
+        },
+        {},
       );
       this.settingFileManager.isStorageServiceProvided = true;
     } else {
@@ -323,10 +327,12 @@ export class WingifyBuilder implements IWingifyBuilder {
   setLogger(): this {
     this.logManager = new LogManager(this.options.logger || {});
 
-    this.logManager.debug(
-      buildMessage(DebugLogMessagesEnum.SERVICE_INITIALIZED, {
+    this.logManager.debugLog(
+      'SERVICE_INITIALIZED',
+      {
         service: Constants.LOGGER_NAME,
-      }),
+      },
+      {},
     );
     this.defaultServiceContainer.setLogManager(this.logManager);
     return this;
@@ -369,10 +375,12 @@ export class WingifyBuilder implements IWingifyBuilder {
   getRandomUserId(): string {
     const apiName = 'getRandomUserId';
     try {
-      this.logManager.debug(
-        buildMessage(DebugLogMessagesEnum.API_CALLED, {
+      this.logManager.debugLog(
+        'API_CALLED',
+        {
           apiName,
-        }),
+        },
+        {},
       );
 
       return getRandomUUID(this.options.sdkKey);
@@ -490,10 +498,12 @@ export class WingifyBuilder implements IWingifyBuilder {
           // Prevents race where polling returns older cached settings after force-refresh
           const panicService = this.defaultServiceContainer.getPanicModeForcedRefreshControlService();
           if (!panicService.shouldApplySettingsSnapshot(latestSettings)) {
-            this.logManager.info(
-              buildMessage(InfoLogMessagesEnum.POLLING_SETTINGS_STALE, {
+            this.logManager.infoLog(
+              'POLLING_SETTINGS_STALE',
+              {
                 timestamp: latestSettings?.lastUpdatedOn ?? latestSettings?.version,
-              }),
+              },
+              {},
             );
             return; // Skip stale polling result
           }
@@ -501,13 +511,13 @@ export class WingifyBuilder implements IWingifyBuilder {
           this.originalSettings = latestSettings;
           const clonedSettings = cloneObject(latestSettings);
 
-          this.logManager.info(buildMessage(InfoLogMessagesEnum.POLLING_SET_SETTINGS));
+          this.logManager.infoLog('POLLING_SET_SETTINGS', {}, {});
           this.wingifyInstance.updateSettings(clonedSettings, false, false, SettingsControlApplyMode.POLLING);
 
           // Reinitialize the poll_interval value if there is a change in settings
           this.updatePollIntervalAndCheckAndPoll(latestSettings, false);
         } else if (latestSettings) {
-          this.logManager.info(buildMessage(InfoLogMessagesEnum.POLLING_NO_CHANGE_IN_SETTINGS));
+          this.logManager.infoLog('POLLING_NO_CHANGE_IN_SETTINGS', {}, {});
         }
       } catch (ex) {
         this.logManager.errorLog(
@@ -550,11 +560,13 @@ export class WingifyBuilder implements IWingifyBuilder {
     }
     if (!this.isValidPollIntervalPassedFromInit) {
       const pollInterval = settings?.pollInterval ?? Constants.POLLING_INTERVAL;
-      this.logManager.debug(
-        buildMessage(DebugLogMessagesEnum.USING_POLL_INTERVAL_FROM_SETTINGS, {
+      this.logManager.debugLog(
+        'USING_POLL_INTERVAL_FROM_SETTINGS',
+        {
           source: settings?.pollInterval ? 'settings' : 'default',
           pollInterval: pollInterval.toString(),
-        }),
+        },
+        {},
       );
       this.options.pollInterval = pollInterval;
     }

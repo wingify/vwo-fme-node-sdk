@@ -17,7 +17,6 @@
 import { StorageDecorator } from '../decorators/StorageDecorator';
 import { ApiEnum } from '../enums/ApiEnum';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum';
-import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
 import { CampaignModel } from '../models/campaign/CampaignModel';
 import { FeatureModel } from '../models/campaign/FeatureModel';
 import { VariableModel } from '../models/campaign/VariableModel';
@@ -34,7 +33,6 @@ import {
 import { isObject, isArray } from '../utils/DataTypeUtil';
 import { evaluateTrafficAndGetVariation } from '../utils/DecisionUtil';
 import { getAllExperimentRules, getFeatureFromKey, getSpecificRulesBasedOnType } from '../utils/FunctionUtil';
-import { buildMessage } from '../utils/LogMessageUtil';
 import { FlagEvaluationReasonCodeEnum } from '../enums/FlagEvaluationReasonCodeEnum';
 import {
   createFlagEvaluationReason,
@@ -381,12 +379,14 @@ export class FlagApi {
         for (const holdout of applicableHoldouts) {
           // if the holdout id is present in the storedData, then return the disabled flag
           if (storedIsInHoldoutId.includes(holdout.getId())) {
-            serviceContainer.getLogManager().info(
-              buildMessage(InfoLogMessagesEnum.STORED_HOLDOUT_DECISION_FOUND, {
+            serviceContainer.getLogManager().infoLog(
+              'STORED_HOLDOUT_DECISION_FOUND',
+              {
                 featureKey,
                 userId: context.getId(),
                 holdoutId: storedIsInHoldoutId,
-              }),
+              },
+              { uuid: context.getUuid(), sId: context.getSessionId() },
             );
 
             // evaluate the new holdouts in settings file and send the impression for them
@@ -490,14 +490,16 @@ export class FlagApi {
               .getSettings()
               .getCampaigns()
               .find((campaign) => campaign.getKey() === storedData.experimentKey);
-            serviceContainer.getLogManager().info(
-              buildMessage(InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
+            serviceContainer.getLogManager().infoLog(
+              'STORED_VARIATION_FOUND',
+              {
                 variationKey: variation.getKey(),
                 userId: context.getId(),
                 ruleType: storedCampaign ? getRuleTypeLabel(storedCampaign) : 'experiment',
                 experimentType: 'experiment',
                 experimentKey: storedData.experimentKey,
-              }),
+              },
+              { uuid: context.getUuid(), sId: context.getSessionId() },
             );
             decision.isUserPartOfCampaign = true;
 
@@ -558,22 +560,26 @@ export class FlagApi {
           storedData.rolloutVariationId,
         );
         if (variation) {
-          serviceContainer.getLogManager().info(
-            buildMessage(InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
+          serviceContainer.getLogManager().infoLog(
+            'STORED_VARIATION_FOUND',
+            {
               variationKey: variation.getKey(),
               userId: context.getId(),
               ruleType: 'rollout',
               experimentType: 'rollout',
               experimentKey: storedData.rolloutKey,
-            }),
+            },
+            { uuid: context.getUuid(), sId: context.getSessionId() },
           );
 
           decision.isUserPartOfCampaign = true;
 
-          serviceContainer.getLogManager().debug(
-            buildMessage(DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_ROLLOUT_PASSED, {
+          serviceContainer.getLogManager().debugLog(
+            'EXPERIMENTS_EVALUATION_WHEN_ROLLOUT_PASSED',
+            {
               userId: context.getId(),
-            }),
+            },
+            { uuid: context.getUuid(), sId: context.getSessionId() },
           );
 
           // network calls for holdouts that are newly added in settings and are not present in storage
@@ -683,12 +689,14 @@ export class FlagApi {
         const qualifiedHoldoutNames = matchedHoldouts.map((holdout) => holdout.getName()).join(',');
         decision.holdoutIDs = matchedHoldouts.map((holdout) => holdout.getId());
 
-        serviceContainer.getLogManager().info(
-          buildMessage(InfoLogMessagesEnum.USER_IN_HOLDOUT_GROUP, {
+        serviceContainer.getLogManager().infoLog(
+          'USER_IN_HOLDOUT_GROUP',
+          {
             userId: context.getId(),
             holdoutGroupName: qualifiedHoldoutNames,
             featureKey,
-          }),
+          },
+          { uuid: context.getUuid(), sId: context.getSessionId() },
         );
 
         // This will log one line per holdout (segment + traffic)
@@ -765,11 +773,13 @@ export class FlagApi {
         );
         return deferredObject.promise;
       } else {
-        serviceContainer.getLogManager().info(
-          buildMessage(InfoLogMessagesEnum.USER_NOT_EXCLUDED_DUE_TO_HOLDOUT, {
+        serviceContainer.getLogManager().infoLog(
+          'USER_NOT_EXCLUDED_DUE_TO_HOLDOUT',
+          {
             featureKey,
             userId: context.getId(),
-          }),
+          },
+          { uuid: context.getUuid(), sId: context.getSessionId() },
         );
         // This will log one line per holdout (segment + traffic)
         // and remember the holdout that passed for the final summary. (User is not excluded due to holdout)
@@ -1073,7 +1083,11 @@ export class FlagApi {
     } else if (rollOutRules.length === 0) {
       serviceContainer
         .getLogManager()
-        .debug(buildMessage(DebugLogMessagesEnum.EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT));
+        .debugLog(
+          'EXPERIMENTS_EVALUATION_WHEN_NO_ROLLOUT_PRESENT',
+          {},
+          { uuid: context.getUuid(), sId: context.getSessionId() },
+        );
       shouldCheckForExperimentsRules = true;
     }
 
@@ -1364,12 +1378,14 @@ export class FlagApi {
     // fetchFlags evaluates with impressions deferred; log only when the impression is sent now.
     if (feature.getImpactCampaign()?.getCampaignId()) {
       if (isImpressionDispatchEnabled) {
-        serviceContainer.getLogManager().info(
-          buildMessage(InfoLogMessagesEnum.IMPACT_ANALYSIS, {
+        serviceContainer.getLogManager().infoLog(
+          'IMPACT_ANALYSIS',
+          {
             userId: context.getId(),
             featureKey,
             status: isEnabled ? 'enabled' : 'disabled',
-          }),
+          },
+          { uuid: context.getUuid(), sId: context.getSessionId() },
         );
       }
       if (shouldFireImpressionEvents) {
@@ -1769,12 +1785,14 @@ async function sendTrackingUsage(
   if (!shouldFireImpressionEvents && eventDispatchPolicy.shouldDispatchImpressions && !isTrackingSuppressed) return;
   const trackingPayload = getTrackingUsagePayloadData(serviceContainer, context);
 
-  serviceContainer.getLogManager().info(
-    buildMessage(InfoLogMessagesEnum.USAGE_TRACKING_CALL_SENT, {
+  serviceContainer.getLogManager().infoLog(
+    'USAGE_TRACKING_CALL_SENT',
+    {
       accountId: serviceContainer.getSettingsService().accountId.toString(),
       userId: context.getId(),
       featureKey,
-    }),
+    },
+    { uuid: context.getUuid(), sId: context.getSessionId() },
   );
 
   if (serviceContainer.getBatchEventsQueue()) {

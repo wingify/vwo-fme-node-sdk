@@ -84,4 +84,46 @@ fdescribe('SettingsSchemaValidation', () => {
       expect(result).toBe(true);
     });
   });
+
+  describe('troubleshooting nullable fields', () => {
+    it('should accept troubleshooting enabled for every user', async () => {
+      const normalizedSettings = await settingsService.normalizeSettings({
+        ...SETTINGS_WITH_NO_FEATURE_AND_CAMPAIGN,
+        troubleshooting: { isEnabled: true, enabledAt: 1_797_398_221 },
+      });
+
+      expect(settingsSchemaValidation.isSettingsValid(normalizedSettings)).toBe(true);
+    });
+
+    it('should accept troubleshooting enabled for a user list', async () => {
+      const normalizedSettings = await settingsService.normalizeSettings({
+        ...SETTINGS_WITH_NO_FEATURE_AND_CAMPAIGN,
+        troubleshooting: {
+          isEnabled: true,
+          enabledAt: 1_797_398_564,
+          userIds: ['D847922C4EEC5E498523CB89C85530DC'],
+        },
+      });
+
+      expect(settingsSchemaValidation.isSettingsValid(normalizedSettings)).toBe(true);
+    });
+
+    it('should accept null troubleshooting fields and keep settings valid', async () => {
+      const normalizedSettings = await settingsService.normalizeSettings({
+        ...SETTINGS_WITH_NO_FEATURE_AND_CAMPAIGN,
+        troubleshooting: { isEnabled: null, enabledAt: null, userIds: null },
+      });
+
+      expect(settingsSchemaValidation.isSettingsValid(normalizedSettings)).toBe(true);
+    });
+
+    it('should accept empty troubleshooting object', async () => {
+      const normalizedSettings = await settingsService.normalizeSettings({
+        ...SETTINGS_WITH_NO_FEATURE_AND_CAMPAIGN,
+        troubleshooting: {},
+      });
+
+      expect(settingsSchemaValidation.isSettingsValid(normalizedSettings)).toBe(true);
+    });
+  });
 });

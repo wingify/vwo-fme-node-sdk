@@ -26,8 +26,6 @@ var PanicModeForcedRefreshControlService_1 = __importDefault(require("./PanicMod
 var GetFlagsBatchContext_1 = require("./GetFlagsBatchContext");
 var InternalEventsThrottleService_1 = require("./InternalEventsThrottleService");
 var EventDispatchPolicyUtil_1 = require("../utils/EventDispatchPolicyUtil");
-var log_messages_1 = require("../enums/log-messages");
-var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 /**
  * ServiceContainer is a class that contains all the services that are used in the SDK.
  */
@@ -54,7 +52,7 @@ var ServiceContainer = /** @class */ (function () {
             if (_this.BatchEventsQueue) {
                 var discardedCount = _this.BatchEventsQueue.discardQueuedEvents();
                 if (discardedCount > 0 && _this.logManager) {
-                    _this.logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.EVENTS_DISCARDED_DUE_TO_PANIC_MODE, { count: discardedCount }));
+                    _this.logManager.infoLog('EVENTS_DISCARDED_DUE_TO_PANIC_MODE', { count: discardedCount }, {});
                 }
             }
             // Same panic-on listener also updates the client status to SDK_TURNED_OFF.

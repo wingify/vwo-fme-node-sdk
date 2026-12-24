@@ -15,9 +15,11 @@
  */
 
 import { AliasingUtil } from './AliasingUtil';
-import { ErrorLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
+import { ErrorLogMessagesEnum } from '../enums/log-messages';
+import { isString } from './DataTypeUtil';
 import { buildMessage } from './LogMessageUtil';
 import { ServiceContainer } from '../services/ServiceContainer';
+import { getUUID, isWebUuid } from './UuidUtil';
 
 export async function getUserId(
   userId: string,
@@ -30,10 +32,18 @@ export async function getUserId(
       const alias = await AliasingUtil.getAlias(userId, serviceContainer);
       // Backend returns array of results, find the matching one
       const result = alias.find((item) => item.aliasId === userId);
-      serviceContainer
-        .getLogManager()
-        .info(buildMessage(InfoLogMessagesEnum.ALIAS_ENABLED, { userId: result?.userId }));
-      return result?.userId || userId;
+      const resolvedUserId = result?.userId || userId;
+      const accountId = serviceContainer.getSettingsService().accountId?.toString();
+      // A web UUID is used as-is. Otherwise derive the same UUID the API uses after aliasing.
+      const userUuid =
+        serviceContainer.getSettings()?.getIsWebConnectivityEnabled() !== false && isWebUuid(String(resolvedUserId))
+          ? String(resolvedUserId)
+          : isString(accountId) && accountId.length > 0
+            ? getUUID(String(resolvedUserId), accountId)
+            : undefined;
+
+      serviceContainer.getLogManager().infoLog('ALIAS_ENABLED', { userId: resolvedUserId }, { uuid: userUuid });
+      return resolvedUserId;
     } else {
       serviceContainer.getLogManager().error(buildMessage(ErrorLogMessagesEnum.INVALID_GATEWAY_URL));
       return userId;

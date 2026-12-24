@@ -106,10 +106,11 @@ export declare class SegmentOperandEvaluator {
    */
   getOsVersionFromContext(context: ContextModel): string | null;
   /**
-   * Logs appropriate error message for missing context.
+   * Logs a message when segmentation cannot run because context is missing a required field.
    * @param {SegmentOperatorValueEnum} operandType - The type of operand.
+   * @param {ContextModel} context - The user context being evaluated.
    */
-  logMissingContextError(operandType: SegmentOperatorValueEnum): void;
+  logMissingContextError(operandType: SegmentOperatorValueEnum, context: ContextModel): void;
   /**
    * Checks if a string appears to be a version string (contains only digits and dots).
    * @param {string} str - The string to check.

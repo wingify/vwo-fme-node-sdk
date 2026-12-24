@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 import { AliasingUtil } from './AliasingUtil.js';
-import { ErrorLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
+import { ErrorLogMessagesEnum } from '../enums/log-messages/index.js';
+import { isString } from './DataTypeUtil.js';
 import { buildMessage } from './LogMessageUtil.js';
+import { getUUID, isWebUuid } from './UuidUtil.js';
 export async function getUserId(userId, isAliasingEnabled, serviceContainer) {
     if (isAliasingEnabled) {
         if (serviceContainer.getSettingsService().isGatewayServiceProvided) {
@@ -23,10 +25,16 @@ export async function getUserId(userId, isAliasingEnabled, serviceContainer) {
             const alias = await AliasingUtil.getAlias(userId, serviceContainer);
             // Backend returns array of results, find the matching one
             const result = alias.find((item) => item.aliasId === userId);
-            serviceContainer
-                .getLogManager()
-                .info(buildMessage(InfoLogMessagesEnum.ALIAS_ENABLED, { userId: result?.userId }));
-            return result?.userId || userId;
+            const resolvedUserId = result?.userId || userId;
+            const accountId = serviceContainer.getSettingsService().accountId?.toString();
+            // A web UUID is used as-is. Otherwise derive the same UUID the API uses after aliasing.
+            const userUuid = serviceContainer.getSettings()?.getIsWebConnectivityEnabled() !== false && isWebUuid(String(resolvedUserId))
+                ? String(resolvedUserId)
+                : isString(accountId) && accountId.length > 0
+                    ? getUUID(String(resolvedUserId), accountId)
+                    : undefined;
+            serviceContainer.getLogManager().infoLog('ALIAS_ENABLED', { userId: resolvedUserId }, { uuid: userUuid });
+            return resolvedUserId;
         }
         else {
             serviceContainer.getLogManager().error(buildMessage(ErrorLogMessagesEnum.INVALID_GATEWAY_URL));

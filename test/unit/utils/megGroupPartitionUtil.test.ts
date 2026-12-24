@@ -22,7 +22,7 @@ import { SettingsModel } from '../../../lib/models/settings/SettingsModel';
 import { setSettingsAndAddCampaignsToRules } from '../../../lib/utils/SettingsUtil';
 import { MEG_CAMPAIGN_RANDOM_ALGO_SETTINGS, SETTINGS_WITH_DIFFERENT_SALT } from '../../data/Settings';
 
-const mockLogManager = { info: jest.fn() } as any;
+const mockLogManager = { info: jest.fn(), debug: jest.fn(), infoLog: jest.fn(), debugLog: jest.fn() } as any;
 
 describe('findGroupsFeaturePartOf', () => {
   it('returns an empty list for unknown feature keys', () => {

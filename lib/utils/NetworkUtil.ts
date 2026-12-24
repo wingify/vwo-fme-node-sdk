@@ -25,12 +25,12 @@ import { Constants } from '../constants';
 import { HeadersEnum } from '../enums/HeadersEnum';
 import { HttpMethodEnum } from '../enums/HttpMethodEnum';
 import { UrlEnum } from '../enums/UrlEnum';
-import { DebugLogMessagesEnum, ErrorLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
+import { ErrorLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
 import { LogLevelEnum } from '../packages/logger';
 import { RequestModel, ResponseModel } from '../packages/network-layer';
 import { SettingsService } from '../services/SettingsService';
 import { dynamic } from '../types/Common';
-import { isObject } from './DataTypeUtil';
+import { isNumber, isObject, isString } from './DataTypeUtil';
 import { buildMessage } from './LogMessageUtil';
 import { Deferred } from './PromiseUtil';
 import { UsageStatsUtil } from './UsageStatsUtil';
@@ -338,12 +338,14 @@ export function getTrackUserPayloadData(
     properties.d.visitor.props.ip = ipAddress;
   }
 
-  serviceContainer.getLogManager().debug(
-    buildMessage(DebugLogMessagesEnum.IMPRESSION_FOR_TRACK_USER, {
+  serviceContainer.getLogManager().debugLog(
+    'IMPRESSION_FOR_TRACK_USER',
+    {
       accountId: serviceContainer.getSettingsService().accountId.toString(),
       userId,
       campaignId,
-    }),
+    },
+    { uuid: context.getUuid(), sId: context.getSessionId() },
   );
 
   return properties;
@@ -389,12 +391,14 @@ export function getTrackGoalPayloadData(
     }
   }
 
-  serviceContainer.getLogManager().debug(
-    buildMessage(DebugLogMessagesEnum.IMPRESSION_FOR_TRACK_GOAL, {
+  serviceContainer.getLogManager().debugLog(
+    'IMPRESSION_FOR_TRACK_GOAL',
+    {
       eventName,
       accountId: serviceContainer.getSettingsService().accountId.toString(),
       userId: context.getId(),
-    }),
+    },
+    { uuid: context.getUuid(), sId: context.getSessionId() },
   );
 
   return properties;
@@ -439,12 +443,14 @@ export function getAttributePayloadData(
     properties.d.visitor.props[key] = value;
   }
 
-  serviceContainer.getLogManager().debug(
-    buildMessage(DebugLogMessagesEnum.IMPRESSION_FOR_SYNC_VISITOR_PROP, {
+  serviceContainer.getLogManager().debugLog(
+    'IMPRESSION_FOR_SYNC_VISITOR_PROP',
+    {
       eventName,
       accountId: serviceContainer.getSettingsService().accountId.toString(),
       userId: context.getId(),
-    }),
+    },
+    { uuid: context.getUuid(), sId: context.getSessionId() },
   );
 
   return properties;
@@ -485,11 +491,13 @@ export function getTrackingUsagePayloadData(
     properties.d.visId = context.getUuid();
   }
 
-  serviceContainer.getLogManager().debug(
-    buildMessage(DebugLogMessagesEnum.IMPRESSION_FOR_TRACKING_USAGE, {
+  serviceContainer.getLogManager().debugLog(
+    'IMPRESSION_FOR_TRACKING_USAGE',
+    {
       accountId: serviceContainer.getSettingsService().accountId.toString(),
       userId,
-    }),
+    },
+    { uuid: context.getUuid(), sId: context.getSessionId() },
   );
 
   return properties;
@@ -586,14 +594,25 @@ export async function sendPostApiRequest(
         sendDebugEventToWingify(serviceContainer, debugEventProps);
       }
 
-      serviceContainer.getLogManager().info(
-        buildMessage(InfoLogMessagesEnum.NETWORK_CALL_SUCCESS, {
+      const successLogMetadata: Record<string, any> = {
+        uuid: payload.d.visId,
+        sId: isNumber(payload.d.sessionId) ? payload.d.sessionId : undefined,
+      };
+      // Debugger, log, and ping calls never set apiName, so an stays off
+      if (isString(apiName)) {
+        successLogMetadata.an = apiName;
+      }
+
+      serviceContainer.getLogManager().infoLog(
+        'NETWORK_CALL_SUCCESS',
+        {
           event: properties.en,
           endPoint: UrlEnum.EVENTS,
           accountId: serviceContainer.getSettingsService().accountId.toString(),
           userId: userId,
           uuid: payload.d.visId,
-        }),
+        },
+        successLogMetadata,
       );
     })
     .catch((err: ResponseModel) => {
@@ -750,7 +769,7 @@ export function getDebuggerEventPayload(
   const accountId = settingsService.accountId.toString();
   const sdkKey = settingsService.sdkKey;
 
-  // generate uuid if not present
+  // Logs with no user use accountId_sdkKey as the name and accountId as the namespace.
   if (!eventProps.uuid) {
     uuid = getUUID(accountId + '_' + sdkKey, accountId);
     eventProps.uuid = uuid;
@@ -768,10 +787,7 @@ export function getDebuggerEventPayload(
     eventProps.sId = properties.d.sessionId;
   }
 
-  // add a safety check for apiName
-  if (!eventProps.an) {
-    eventProps.an = EventEnum.DEBUGGER_EVENT;
-  }
+  // Leave an unset when the caller did not pass one. No fallback event name.
 
   // add all debugger props inside vwoMeta
   properties.d.event.props.vwoMeta = {

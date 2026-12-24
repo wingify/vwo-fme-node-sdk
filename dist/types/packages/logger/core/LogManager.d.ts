@@ -43,6 +43,8 @@ export interface ILogManager {
     debugData?: Record<string, any>,
     shouldSendToWingify?: boolean,
   ): void;
+  debugLog?(messageTemplateKey: string, templateData?: Record<string, any>, eventMetadata?: Record<string, any>): void;
+  infoLog?(messageTemplateKey: string, templateData?: Record<string, any>, eventMetadata?: Record<string, any>): void;
 }
 /**
  * LogManager class provides logging functionality with support for multiple transports.
@@ -60,6 +62,7 @@ export declare class LogManager extends Logger implements ILogManager {
   transports: Array<LogTransport>;
   shouldLogToStandardOutput: boolean;
   serviceContainer: ServiceContainer;
+  private troubleshootingSendDepth;
   /**
    * Constructor for LogManager.
    * @param {Record<string, any>} config - Configuration object for LogManager.
@@ -106,6 +109,27 @@ export declare class LogManager extends Logger implements ILogManager {
    */
   error(message: string): void;
   /**
+   * Checks if troubleshooting mode is active and the log should be sent to DaCDN.
+   * The server turns the mode on with isEnabled. enabledAt is when that happened
+   * and does not expire the mode. A userIds list, when present, limits who is uploaded.
+   *
+   * @param messageTemplateKey - The shared log template key
+   * @param userUuid - The UUID of the user for filtering (optional for non-user logs)
+   * @returns {boolean} True if the log should be sent, false otherwise
+   */
+  private shouldSendTroubleshootingLog;
+  /**
+   * Checks whether a user uuid is allowed by the troubleshooting userIds list.
+   * A normal uuid is compared as-is. A valid web visitor id is also hashed,
+   * the same way rollout force-user lists store ids, so a re-hashed settings
+   * value still matches.
+   *
+   * @param userUuid - The uuid on the troubleshooting log.
+   * @param userIds - The hashed or raw ids from settings.
+   * @returns {boolean} True when the user is in the list.
+   */
+  private doesUserMatchTroubleshootingFilter;
+  /**
    * Middleware method that stores error in DebuggerService and logs it.
    * @param {boolean} shouldSendToWingify - Whether to send the error to Wingify.
    * @param {string} category - The category of the error.
@@ -116,5 +140,36 @@ export declare class LogManager extends Logger implements ILogManager {
     debugData?: Record<string, any>,
     shouldSendToWingify?: boolean,
   ): void;
+  /**
+   * Logs a debug-level message locally and optionally sends it to DaCDN for troubleshooting.
+   * The message is always printed to local console regardless of troubleshooting mode.
+   * Sends to DaCDN only when troubleshooting mode is active and applicable to the user.
+   *
+   * @param messageTemplateKey - The message template key from shared log messages
+   * @param templateData - Data to populate the message template variables
+   * @param eventMetadata - Event metadata including API name, user UUID, session ID, etc.
+   */
+  debugLog(messageTemplateKey: string, templateData?: Record<string, any>, eventMetadata?: Record<string, any>): void;
+  /**
+   * Logs an info-level message locally and optionally sends it to DaCDN for troubleshooting.
+   * The message is always printed to local console regardless of troubleshooting mode.
+   * Sends to DaCDN only when troubleshooting mode is active and applicable to the user.
+   *
+   * @param messageTemplateKey - The message template key from shared log messages
+   * @param templateData - Data to populate the message template variables
+   * @param eventMetadata - Event metadata including API name, user UUID, session ID, etc.
+   */
+  infoLog(messageTemplateKey: string, templateData?: Record<string, any>, eventMetadata?: Record<string, any>): void;
+  /**
+   * Sends a troubleshooting log event to DaCDN via the vwo_sdkDebug endpoint.
+   * Constructs the payload with troubleshooting category and appropriate log level.
+   *
+   * @param messageTemplateKey - The message template key
+   * @param formattedMessage - The formatted message string
+   * @param templateData - Template variable data
+   * @param eventMetadata - Event metadata (API name, UUID, session ID, etc.)
+   * @param logLevel - The log level (DEBUG or INFO)
+   */
+  private sendTroubleshootingLogToWingify;
 }
 export {};

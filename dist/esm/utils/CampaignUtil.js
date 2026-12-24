@@ -15,9 +15,7 @@
  */
 import { Constants } from '../constants/index.js';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum.js';
-import { InfoLogMessagesEnum } from '../enums/log-messages/index.js';
 import { VariationModel } from '../models/campaign/VariationModel.js';
-import { buildMessage } from './LogMessageUtil.js';
 /**
  * Log label for rule-type messages (rollout / personalize / experiment).
  * @param {CampaignModel} campaign - Campaign being evaluated
@@ -52,14 +50,14 @@ export function setVariationAllocation(campaign, logManager) {
             const stepFactor = assignRangeValues(variation, currentAllocation);
             currentAllocation += stepFactor;
             // Log the range allocation for debugging
-            logManager.info(buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
+            logManager.infoLog('VARIATION_RANGE_ALLOCATION', {
                 variationKey: variation.getKey(),
                 ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getKey(),
                 variationWeight: variation.getWeight(),
                 startRange: variation.getStartRangeVariation(),
                 endRange: variation.getEndRangeVariation(),
-            }));
+            }, {});
         });
     }
 }
@@ -399,14 +397,14 @@ function _handleRolloutCampaign(campaign, logManager) {
         const endRange = campaign.getVariations()[i].getWeight() * 100;
         variation.setStartRange(1);
         variation.setEndRange(endRange);
-        logManager.info(buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
+        logManager.infoLog('VARIATION_RANGE_ALLOCATION', {
             variationKey: variation.getKey(),
             ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getKey(),
             variationWeight: variation.getWeight(),
             startRange: 1,
             endRange,
-        }));
+        }, {});
     }
 }
 //# sourceMappingURL=CampaignUtil.js.map

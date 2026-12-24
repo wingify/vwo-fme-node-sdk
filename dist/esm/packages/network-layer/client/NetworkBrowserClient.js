@@ -17,8 +17,6 @@ import { sendGetCall, sendPostCall } from '../../../utils/XMLUtil.js';
 import { Deferred } from '../../../utils/PromiseUtil.js';
 import { ResponseModel } from '../models/ResponseModel.js';
 import { getFormattedErrorMessage } from '../../../utils/FunctionUtil.js';
-import { buildMessage } from '../../../utils/LogMessageUtil.js';
-import { DebugLogMessagesEnum } from '../../../enums/log-messages/index.js';
 import { isString } from '../../../utils/DataTypeUtil.js';
 import { NetworkTransportModeEnum } from '../../../enums/NetworkTransportModeEnum.js';
 import { EventEnum } from '../../../enums/EventEnum.js';
@@ -68,10 +66,10 @@ export class NetworkBrowserClient {
             typeof navigator.sendBeacon === 'function') {
             const responseModel = new ResponseModel();
             try {
-                this.logManager.debug(buildMessage(DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+                this.logManager.debugLog('USING_API_WITH_PROCESS', {
                     api: NetworkTransportModeEnum.SEND_BEACON,
                     process: 'undefined',
-                }));
+                }, {});
                 const networkOptions = requestModel.getOptions();
                 let url = `${networkOptions.scheme}://${networkOptions.hostname}${networkOptions.path}`;
                 if (networkOptions.port) {
@@ -105,10 +103,10 @@ export class NetworkBrowserClient {
             }
         }
         else {
-            this.logManager.debug(buildMessage(DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+            this.logManager.debugLog('USING_API_WITH_PROCESS', {
                 api: NetworkTransportModeEnum.XHR,
                 process: 'undefined',
-            }));
+            }, {});
             // if networkTransportMode is not SEND_BEACON, fallback to XHR
             return this.POST_XHR(requestModel);
         }

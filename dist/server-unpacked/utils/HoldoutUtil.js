@@ -65,8 +65,6 @@ exports.getMatchedHoldouts = getMatchedHoldouts;
 exports.sendNetworkCallsForNotInHoldouts = sendNetworkCallsForNotInHoldouts;
 var ContextModel_1 = require("../models/user/ContextModel");
 var decision_maker_1 = require("../packages/decision-maker");
-var LogMessageUtil_1 = require("./LogMessageUtil");
-var log_messages_1 = require("../enums/log-messages");
 var NetworkUtil_1 = require("./NetworkUtil");
 var EventEnum_1 = require("../enums/EventEnum");
 var ImpressionUtil_1 = require("./ImpressionUtil");
@@ -119,10 +117,10 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 7];
                     holdout = applicableHoldouts_1[_i];
                     if (alreadyEvaluatedHoldoutIds.includes(holdout.getId())) {
-                        serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.HOLDOUT_SKIP_EVALUATION, {
+                        serviceContainer.getLogManager().debugLog('HOLDOUT_SKIP_EVALUATION', {
                             holdoutId: holdout.getId(),
                             reason: "user ".concat(context.getId(), " was already evaluated for feature with id: ").concat(featureId, "; SKIP decision making altogether."),
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         return [3 /*break*/, 6];
                     }
                     segments = holdout.getSegments() || {};
@@ -141,10 +139,10 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     segmentPass = _c.sent();
                     return [3 /*break*/, 5];
                 case 4:
-                    serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.HOLDOUT_SEGMENTATION_SKIP, {
+                    serviceContainer.getLogManager().infoLog('HOLDOUT_SEGMENTATION_SKIP', {
                         holdoutId: holdout.getId(),
                         userId: context.getId(),
-                    }));
+                    }, { uuid: context.getUuid(), sId: context.getSessionId() });
                     _c.label = 5;
                 case 5:
                     variationId = void 0;
@@ -153,10 +151,10 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                     // if the segmentation fails, user is NOT IN holdout (variationId = 2)
                     if (!segmentPass) {
-                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.HOLDOUT_SEGMENTATION_FAIL, {
+                        serviceContainer.getLogManager().infoLog('HOLDOUT_SEGMENTATION_FAIL', {
                             userId: context.getId(),
                             holdoutGroupName: holdout.getName(),
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         variationId = index_1.Constants.VARIATION_NOT_PART_OF_HOLDOUT; // NOT IN holdout
                         notMatchedHoldouts.push(holdout);
                         // Segmentation failed: user is not in holdout. QA reasons will show the failed segments.
@@ -171,21 +169,21 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                         variationId = isInHoldout ? index_1.Constants.VARIATION_IS_PART_OF_HOLDOUT : index_1.Constants.VARIATION_NOT_PART_OF_HOLDOUT;
                         // Add all matched holdouts (user is IN)
                         if (isInHoldout) {
-                            serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.HOLDOUT_SHOULD_EXCLUDE_USER, {
+                            serviceContainer.getLogManager().infoLog('HOLDOUT_SHOULD_EXCLUDE_USER', {
                                 userId: context.getId(),
                                 bucketValue: bucket,
                                 holdoutGroupName: holdout.getName(),
                                 percentTraffic: holdout.getPercentTraffic(),
                                 featureId: featureId,
-                            }));
+                            }, { uuid: context.getUuid(), sId: context.getSessionId() });
                             matchedHoldouts.push(holdout);
                         }
                         else {
-                            serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.HOLDOUT_SHOULD_NOT_EXCLUDE_USER, {
+                            serviceContainer.getLogManager().debugLog('HOLDOUT_SHOULD_NOT_EXCLUDE_USER', {
                                 userId: context.getId(),
                                 holdoutGroupName: holdout.getName(),
                                 featureId: featureId,
-                            }));
+                            }, { uuid: context.getUuid(), sId: context.getSessionId() });
                             notMatchedHoldouts.push(holdout);
                         }
                         // Segmentation passed; traffic decided in vs out. QA logs both checks.

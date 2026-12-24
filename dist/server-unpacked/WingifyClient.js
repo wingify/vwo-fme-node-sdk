@@ -78,7 +78,6 @@ var PulsePreSegmentationUtil_1 = require("./utils/PulsePreSegmentationUtil");
 var ConsentUtil_1 = require("./utils/ConsentUtil");
 var ServiceContainerRegistry_1 = require("./services/ServiceContainerRegistry");
 var NetworkUtil_1 = require("./utils/NetworkUtil");
-var EventEnum_1 = require("./enums/EventEnum");
 var PanicModeForcedRefreshControlService_1 = require("./services/PanicModeForcedRefreshControlService");
 var SdkStatus_1 = require("./models/SdkStatus");
 var SdkStatusCodeEnum_1 = require("./enums/SdkStatusCodeEnum");
@@ -108,7 +107,7 @@ var WingifyClient = /** @class */ (function () {
             this.isSettingsValid = new SettingsSchemaValidation_1.SettingsSchema().isSettingsValid(normalizedSettings);
             this.isAliasingEnabled = options.isAliasingEnabled || false;
             if (this.isSettingsValid && !this.serviceContainer.getSettingsService().isSettingsProvidedInInit) {
-                this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_FETCH_SUCCESS));
+                this.serviceContainer.getLogManager().infoLog('SETTINGS_FETCH_SUCCESS', {}, {});
             }
             else if (!this.isSettingsValid && this.options.settings) {
                 this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: ApiEnum_1.ApiEnum.INIT });
@@ -146,7 +145,7 @@ var WingifyClient = /** @class */ (function () {
                 this.stopBatchingAfterInitFailure();
             }
             else {
-                this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.CLIENT_INITIALIZED));
+                this.serviceContainer.getLogManager().infoLog('CLIENT_INITIALIZED', {}, {});
             }
             return this;
         }
@@ -188,7 +187,7 @@ var WingifyClient = /** @class */ (function () {
                         if (!isPanicModeActivated) return [3 /*break*/, 1];
                         this.serviceContainer
                             .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: EventEnum_1.EventEnum.INIT_CALLED }));
+                            .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: ApiEnum_1.ApiEnum.INIT }, { an: ApiEnum_1.ApiEnum.INIT });
                         return [3 /*break*/, 4];
                     case 1:
                         if (!this.options.shouldWaitForTrackingCalls) return [3 /*break*/, 3];
@@ -242,16 +241,17 @@ var WingifyClient = /** @class */ (function () {
                         apiName = ApiEnum_1.ApiEnum.GET_FLAG;
                         deferredObject = new PromiseUtil_1.Deferred();
                         try {
-                            this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, {
-                                apiName: apiName,
-                            }));
-                            // Denied consent must not evaluate the flag or send data for this user.
+                            // Denied consent must not evaluate the flag or send troubleshooting logs for this user.
                             if ((0, ConsentUtil_1.shouldSkipUserApiDueToConsent)(context, apiName, this.serviceContainer)) {
                                 // Callers still receive a flag object, with the feature turned off.
                                 return [2 /*return*/, new GetFlag_1.Flag(false, (_a = context === null || context === void 0 ? void 0 : context.sessionId) !== null && _a !== void 0 ? _a : (0, FunctionUtil_1.getCurrentUnixTimestamp)(), null, new VariationModel_1.VariationModel())];
                             }
-                            // get uuid from context
+                            // Resolve uuid before API_CALLED so troubleshooting can apply the userIds filter
                             uuid = this.getUUIDFromContext(context, apiName);
+                            //send debug event to Wingify if troubleshooting is enabled
+                            this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                                apiName: apiName,
+                            }, { an: apiName, uuid: uuid, sId: (0, DataTypeUtil_1.isNumber)(context === null || context === void 0 ? void 0 : context.sessionId) ? context.sessionId : undefined });
                         }
                         catch (err) {
                             this.serviceContainer.getLogManager().errorLog('EXECUTION_FAILED', {
@@ -292,7 +292,7 @@ var WingifyClient = /** @class */ (function () {
                         if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 5];
                         this.serviceContainer
                             .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                            .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, { an: apiName, uuid: uuid, sId: (0, DataTypeUtil_1.isNumber)(context.sessionId) ? context.sessionId : undefined });
                         heartbeat = (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, {
                             id: String(context.id),
                             uuid: uuid,
@@ -420,15 +420,17 @@ var WingifyClient = /** @class */ (function () {
                 switch (_a.label) {
                     case 0:
                         _a.trys.push([0, 7, , 8]);
-                        this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, {
-                            apiName: apiName,
-                        }));
-                        // Denied consent skips evaluation and returns the same disabled shape as a failed call.
+                        // Denied consent skips evaluation and must not upload troubleshooting logs for this user.
                         if ((0, ConsentUtil_1.shouldSkipUserApiDueToConsent)(context, apiName, this.serviceContainer)) {
                             featureKeys = this.isSettingsValid ? (0, GetFlags_1.resolveFlagKeys)(flagNames, this.settings) : flagNames;
                             return [2 /*return*/, this.buildDisabledFlags(featureKeys, context)];
                         }
                         uuid = this.getUUIDFromContext(context, apiName);
+                        //send debug event to Wingify if troubleshooting is enabled
+                        this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                            apiName: apiName,
+                        }, { an: apiName, uuid: uuid, sId: (0, DataTypeUtil_1.isNumber)(context === null || context === void 0 ? void 0 : context.sessionId) ? context.sessionId : undefined });
+                        // Computed before later throws so error metadata can still identify the user.
                         if (!this.isSettingsValid) {
                             this.serviceContainer.getLogManager().errorLog('INVALID_SETTINGS_SCHEMA', {}, { an: apiName }, false);
                             throw new Error('TypeError: Invalid Settings');
@@ -440,7 +442,7 @@ var WingifyClient = /** @class */ (function () {
                         if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 4];
                         this.serviceContainer
                             .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                            .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, { an: apiName, uuid: uuid, sId: (0, DataTypeUtil_1.isNumber)(context.sessionId) ? context.sessionId : undefined });
                         heartbeat = (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, {
                             id: String(context.id),
                             uuid: uuid,
@@ -530,7 +532,7 @@ var WingifyClient = /** @class */ (function () {
      */
     WingifyClient.prototype.trackEvent = function (eventName_1, context_1) {
         return __awaiter(this, arguments, void 0, function (eventName, context, eventProperties) {
-            var apiName, deferredObject, contextForEvaluation, heartbeat, userId, contextCopy, contextModel, err_4;
+            var apiName, deferredObject, apiCalledUuid, contextForEvaluation, userUuid, heartbeat, userId, contextCopy, contextModel, err_4;
             var _a, _b, _c;
             if (eventProperties === void 0) { eventProperties = {}; }
             return __generator(this, function (_d) {
@@ -541,14 +543,18 @@ var WingifyClient = /** @class */ (function () {
                         _d.label = 1;
                     case 1:
                         _d.trys.push([1, 7, , 8]);
-                        // Log the API call
-                        this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, {
-                            apiName: apiName,
-                        }));
-                        // Denied consent skips the event and reports it as not tracked.
+                        // Denied consent skips the event and must not upload troubleshooting logs for this user.
                         if ((0, ConsentUtil_1.shouldSkipUserApiDueToConsent)(context, apiName, this.serviceContainer)) {
                             return [2 /*return*/, (_a = {}, _a[eventName] = false, _a)];
                         }
+                        apiCalledUuid = (context === null || context === void 0 ? void 0 : context.id) ? this.getUUIDFromContext(context, apiName) : undefined;
+                        this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                            apiName: apiName,
+                        }, {
+                            an: apiName,
+                            uuid: apiCalledUuid,
+                            sId: (0, DataTypeUtil_1.isNumber)(context === null || context === void 0 ? void 0 : context.sessionId) ? context.sessionId : undefined,
+                        });
                         // Validate eventName is a string
                         if (!(0, DataTypeUtil_1.isString)(eventName)) {
                             this.serviceContainer.getLogManager().errorLog('INVALID_PARAM', {
@@ -583,12 +589,15 @@ var WingifyClient = /** @class */ (function () {
                             throw new TypeError('TypeError: Invalid context');
                         }
                         if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 5];
-                        this.serviceContainer
-                            .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                        userUuid = this.getUUIDFromContext(contextForEvaluation, apiName);
+                        this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, {
+                            an: apiName,
+                            uuid: userUuid,
+                            sId: (0, DataTypeUtil_1.isNumber)(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
+                        });
                         heartbeat = (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, {
                             id: String(contextForEvaluation.id),
-                            uuid: this.getUUIDFromContext(contextForEvaluation, apiName),
+                            uuid: userUuid,
                             sessionId: (0, DataTypeUtil_1.isNumber)(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
                         });
                         if (!this.serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 3];
@@ -649,7 +658,7 @@ var WingifyClient = /** @class */ (function () {
      */
     WingifyClient.prototype.setAttribute = function (attributeOrAttributes, attributeValueOrContext, context) {
         return __awaiter(this, void 0, void 0, function () {
-            var apiName, contextForConsentCheck, attributes, contextForEvaluation, heartbeat, userId, contextCopy, contextModel, attributeKey, attributeValue, contextForEvaluation, heartbeat, userId, contextCopy, contextModel, attributeMap, err_5;
+            var apiName, contextForConsentCheck, apiCalledUuid, attributes, contextForEvaluation, userUuid, heartbeat, userId, contextCopy, contextModel, attributeKey, attributeValue, contextForEvaluation, userUuid, heartbeat, userId, contextCopy, contextModel, attributeMap, err_5;
             var _a;
             return __generator(this, function (_b) {
                 switch (_b.label) {
@@ -666,10 +675,18 @@ var WingifyClient = /** @class */ (function () {
                             return [2 /*return*/];
                         }
                         if (!(0, DataTypeUtil_1.isObject)(attributeOrAttributes)) return [3 /*break*/, 8];
-                        // Log the API call
-                        this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, {
+                        // If we have only two arguments (attributeMap and context), resolve context before API_CALLED
+                        if (!context && attributeValueOrContext) {
+                            context = attributeValueOrContext; // Assign context explicitly
+                        }
+                        apiCalledUuid = (context === null || context === void 0 ? void 0 : context.id) ? this.getUUIDFromContext(context, apiName) : undefined;
+                        this.serviceContainer.getLogManager().debugLog('API_CALLED', {
                             apiName: apiName,
-                        }));
+                        }, {
+                            an: apiName,
+                            uuid: apiCalledUuid,
+                            sId: (0, DataTypeUtil_1.isNumber)(context === null || context === void 0 ? void 0 : context.sessionId) ? context.sessionId : undefined,
+                        });
                         if (Object.entries(attributeOrAttributes).length < 1) {
                             throw new TypeError('TypeError: Attributes should be an object containing at least 1 key-value pair');
                         }
@@ -689,10 +706,6 @@ var WingifyClient = /** @class */ (function () {
                                 throw new TypeError("Invalid attribute value for key \"".concat(key, "\". Arrays and objects are not supported."));
                             }
                         });
-                        // If we have only two arguments (attributeMap and context)
-                        if (!context && attributeValueOrContext) {
-                            context = attributeValueOrContext; // Assign context explicitly
-                        }
                         contextForEvaluation = this.applyPulseCookieIdentity(context, apiName);
                         // Validate user ID is present in context
                         if (!contextForEvaluation || !contextForEvaluation.id) {
@@ -702,12 +715,15 @@ var WingifyClient = /** @class */ (function () {
                             throw new TypeError('TypeError: Invalid context');
                         }
                         if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 5];
-                        this.serviceContainer
-                            .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                        userUuid = this.getUUIDFromContext(contextForEvaluation, apiName);
+                        this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, {
+                            an: apiName,
+                            uuid: userUuid,
+                            sId: (0, DataTypeUtil_1.isNumber)(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
+                        });
                         heartbeat = (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, {
                             id: String(contextForEvaluation.id),
-                            uuid: this.getUUIDFromContext(contextForEvaluation, apiName),
+                            uuid: userUuid,
                             sessionId: (0, DataTypeUtil_1.isNumber)(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
                         });
                         if (!this.serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 3];
@@ -750,12 +766,15 @@ var WingifyClient = /** @class */ (function () {
                             throw new TypeError('Invalid context');
                         }
                         if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 12];
-                        this.serviceContainer
-                            .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                        userUuid = this.getUUIDFromContext(contextForEvaluation, apiName);
+                        this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, {
+                            an: apiName,
+                            uuid: userUuid,
+                            sId: (0, DataTypeUtil_1.isNumber)(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
+                        });
                         heartbeat = (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, {
                             id: String(contextForEvaluation.id),
-                            uuid: this.getUUIDFromContext(contextForEvaluation, apiName),
+                            uuid: userUuid,
                             sessionId: (0, DataTypeUtil_1.isNumber)(contextForEvaluation.sessionId) ? contextForEvaluation.sessionId : undefined,
                         });
                         if (!this.serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 10];
@@ -814,7 +833,7 @@ var WingifyClient = /** @class */ (function () {
                         _c.label = 1;
                     case 1:
                         _c.trys.push([1, 5, , 6]);
-                        this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: apiName }));
+                        this.serviceContainer.getLogManager().debugLog('API_CALLED', { apiName: apiName }, { an: apiName });
                         if (!(!settings || Object.keys(settings).length === 0)) return [3 /*break*/, 3];
                         return [4 /*yield*/, this.serviceContainer.getSettingsService().fetchSettings(isViaWebhook, apiName)];
                     case 2:
@@ -832,9 +851,9 @@ var WingifyClient = /** @class */ (function () {
                         }
                         panicService = this.serviceContainer.getPanicModeForcedRefreshControlService();
                         if (!panicService.shouldApplySettingsSnapshot(normalizedSettings)) {
-                            this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_UPDATE_SKIPPED_STALE, {
+                            this.serviceContainer.getLogManager().infoLog('SETTINGS_UPDATE_SKIPPED_STALE', {
                                 timestamp: (_b = normalizedSettings === null || normalizedSettings === void 0 ? void 0 : normalizedSettings.lastUpdatedOn) !== null && _b !== void 0 ? _b : normalizedSettings === null || normalizedSettings === void 0 ? void 0 : normalizedSettings.version,
-                            }));
+                            }, {});
                             return [2 /*return*/]; // Skip applying stale settings
                         }
                         serverSettings = (0, FunctionUtil_1.cloneObject)(normalizedSettings);
@@ -853,9 +872,7 @@ var WingifyClient = /** @class */ (function () {
                             : PanicModeForcedRefreshControlService_1.SettingsControlApplyMode.APPLY);
                         this.handleSettingsControlFlags(normalizedSettings, resolvedControlApplyMode);
                         if (!isRefreshFromPanicClear) {
-                            this.serviceContainer
-                                .getLogManager()
-                                .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SETTINGS_UPDATED, { apiName: apiName, isViaWebhook: isViaWebhook }));
+                            this.serviceContainer.getLogManager().infoLog('SETTINGS_UPDATED', { apiName: apiName, isViaWebhook: isViaWebhook }, { an: apiName });
                         }
                         // Refresh the QA panel catalog after settings change. No-op if QA is closed.
                         (0, QaAccountFlagsUtil_1.sendQaAccountFlags)(this.serviceContainer.getLogManager(), this.wingifyClientInstance.settings, this.wingifyClientInstance.originalSettings);
@@ -977,11 +994,9 @@ var WingifyClient = /** @class */ (function () {
                         _d.label = 1;
                     case 1:
                         _d.trys.push([1, 3, , 4]);
-                        this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: apiName }));
+                        this.serviceContainer.getLogManager().debugLog('API_CALLED', { apiName: apiName }, { an: apiName });
                         if (this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) {
-                            this.serviceContainer
-                                .getLogManager()
-                                .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                            this.serviceContainer.getLogManager().infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, { an: apiName });
                             return [2 /*return*/, { status: 'error', events: [] }];
                         }
                         if (!this.serviceContainer.getBatchEventsQueue()) {
@@ -1027,7 +1042,7 @@ var WingifyClient = /** @class */ (function () {
      */
     WingifyClient.prototype.setAlias = function (contextOrUserId, aliasId) {
         return __awaiter(this, void 0, void 0, function () {
-            var apiName, userId, rawUserId, heartbeat, error_1;
+            var apiName, aliasContextForLog, apiCalledUuid, userId, rawUserId, aliasContext, userUuid, sessionId, heartbeat, error_1;
             return __generator(this, function (_a) {
                 switch (_a.label) {
                     case 0:
@@ -1035,14 +1050,20 @@ var WingifyClient = /** @class */ (function () {
                         _a.label = 1;
                     case 1:
                         _a.trys.push([1, 7, , 8]);
-                        this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, {
-                            apiName: apiName,
-                        }));
                         // A raw user id string has no consent field. Only a context object can deny consent.
                         if (!(0, DataTypeUtil_1.isString)(contextOrUserId) &&
                             (0, ConsentUtil_1.shouldSkipUserApiDueToConsent)(contextOrUserId, apiName, this.serviceContainer)) {
                             return [2 /*return*/, false];
                         }
+                        aliasContextForLog = (0, DataTypeUtil_1.isString)(contextOrUserId) ? { id: contextOrUserId.trim() } : contextOrUserId;
+                        apiCalledUuid = (aliasContextForLog === null || aliasContextForLog === void 0 ? void 0 : aliasContextForLog.id) ? this.getUUIDFromContext(aliasContextForLog, apiName) : undefined;
+                        this.serviceContainer.getLogManager().debugLog('API_CALLED', {
+                            apiName: apiName,
+                        }, {
+                            an: apiName,
+                            uuid: apiCalledUuid,
+                            sId: !(0, DataTypeUtil_1.isString)(contextOrUserId) && (0, DataTypeUtil_1.isNumber)(contextOrUserId === null || contextOrUserId === void 0 ? void 0 : contextOrUserId.sessionId) ? contextOrUserId.sessionId : undefined,
+                        });
                         if (!this.isAliasingEnabled) {
                             this.serviceContainer.getLogManager().errorLog('ALIAS_CALLED_BUT_NOT_PASSED', {}, { an: ApiEnum_1.ApiEnum.SET_ALIAS });
                             return [2 /*return*/, false];
@@ -1062,13 +1083,16 @@ var WingifyClient = /** @class */ (function () {
                         userId = void 0;
                         rawUserId = typeof contextOrUserId === 'string' ? contextOrUserId.trim() : contextOrUserId.id.trim();
                         if (!this.serviceContainer.getPanicModeForcedRefreshControlService().isPanicModeActivated()) return [3 /*break*/, 5];
+                        aliasContext = (0, DataTypeUtil_1.isString)(contextOrUserId) ? { id: rawUserId } : contextOrUserId;
+                        userUuid = this.getUUIDFromContext(aliasContext, apiName);
+                        sessionId = !(0, DataTypeUtil_1.isString)(contextOrUserId) && (0, DataTypeUtil_1.isNumber)(contextOrUserId.sessionId) ? contextOrUserId.sessionId : undefined;
                         this.serviceContainer
                             .getLogManager()
-                            .info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.API_BLOCKED_BY_PANIC_MODE, { apiName: apiName }));
+                            .infoLog('API_BLOCKED_BY_PANIC_MODE', { apiName: apiName }, { an: apiName, uuid: userUuid, sId: sessionId });
                         heartbeat = (0, NetworkUtil_1.sendPanicCollectHeartbeatRequest)(this.serviceContainer, {
                             id: rawUserId,
-                            uuid: this.getUUIDFromContext(typeof contextOrUserId === 'string' ? { id: rawUserId } : contextOrUserId, apiName),
-                            sessionId: undefined,
+                            uuid: userUuid,
+                            sessionId: sessionId,
                         });
                         if (!this.serviceContainer.getShouldWaitForTrackingCalls()) return [3 /*break*/, 3];
                         return [4 /*yield*/, heartbeat.catch(function () { return undefined; })];
@@ -1190,10 +1214,10 @@ var WingifyClient = /** @class */ (function () {
             // if web connectivity is enabled, check if context.id is a valid web UUID
             if ((0, UuidUtil_1.isWebUuid)(context === null || context === void 0 ? void 0 : context.id)) {
                 // if context.id is a valid web UUID, set it as uuid
-                this.serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.WEB_UUID_FOUND, {
+                this.serviceContainer.getLogManager().debugLog('WEB_UUID_FOUND', {
                     apiName: apiName,
                     uuid: context.id,
-                }));
+                }, { an: apiName, uuid: context.id, sId: (0, DataTypeUtil_1.isNumber)(context.sessionId) ? context.sessionId : undefined });
                 return context.id;
             }
             else {
@@ -1215,7 +1239,7 @@ var WingifyClient = /** @class */ (function () {
         return __awaiter(this, void 0, void 0, function () {
             var _a, _b;
             return __generator(this, function (_c) {
-                (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getLogManager()) === null || _b === void 0 ? void 0 : _b.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum_1.ApiEnum.GET_STATUS }));
+                (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getLogManager()) === null || _b === void 0 ? void 0 : _b.debugLog('API_CALLED', { apiName: ApiEnum_1.ApiEnum.GET_STATUS }, { an: ApiEnum_1.ApiEnum.GET_STATUS });
                 return [2 /*return*/, this.lifecycleStatus];
             });
         });
@@ -1295,9 +1319,9 @@ var WingifyClient = /** @class */ (function () {
                     case 0:
                         this.serviceContainer
                             .getLogManager()
-                            .debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum_1.ApiEnum.SHUTDOWN }));
+                            .debugLog('API_CALLED', { apiName: ApiEnum_1.ApiEnum.SHUTDOWN }, { an: ApiEnum_1.ApiEnum.SHUTDOWN });
                         if (this.isShutdown) {
-                            this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_ALREADY_COMPLETED));
+                            this.serviceContainer.getLogManager().infoLog('SHUTDOWN_ALREADY_COMPLETED', {}, {});
                             (0, SdkStatus_1.notifySdkStatus)(this.getLifecycleStatusCallback(), SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_SHUTDOWN);
                             return [2 /*return*/];
                         }
@@ -1322,13 +1346,13 @@ var WingifyClient = /** @class */ (function () {
                         if (!flushResult || flushResult.status !== 'success') {
                             throw new Error('Failed to flush events during shutdown');
                         }
-                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITH_FLUSH));
+                        this.serviceContainer.getLogManager().infoLog('SHUTDOWN_COMPLETED_WITH_FLUSH', {}, {});
                         _d.label = 4;
                     case 4:
                         this.serviceContainer.setBatchEventsQueue(null);
                         return [3 /*break*/, 6];
                     case 5:
-                        this.serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SHUTDOWN_COMPLETED_WITHOUT_FLUSH));
+                        this.serviceContainer.getLogManager().infoLog('SHUTDOWN_COMPLETED_WITHOUT_FLUSH', {}, {});
                         _d.label = 6;
                     case 6:
                         this.serviceContainer.stopPolling();

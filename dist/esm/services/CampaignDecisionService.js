@@ -16,11 +16,9 @@
 import { DecisionMaker } from '../packages/decision-maker/index.js';
 import { Constants } from '../constants/index.js';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum.js';
-import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
 import { attachCustomAttributesForPostSegmentation } from '../models/user/ContextModel.js';
 import { getRuleTypeLabel } from '../utils/CampaignUtil.js';
 import { isObject } from '../utils/DataTypeUtil.js';
-import { buildMessage } from '../utils/LogMessageUtil.js';
 export class CampaignDecisionService {
     /**
      * Calculate if this user should become part of the campaign or not
@@ -50,14 +48,14 @@ export class CampaignDecisionService {
         const valueAssignedToUser = new DecisionMaker().getBucketValueForUser(bucketKey);
         // check if user is part of campaign
         const isUserPart = valueAssignedToUser !== 0 && valueAssignedToUser <= trafficAllocation;
-        serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.USER_PART_OF_CAMPAIGN, {
+        serviceContainer.getLogManager().infoLog('USER_PART_OF_CAMPAIGN', {
             userId: bucketingId !== userId ? `${userId} (Seed: ${bucketingId})` : userId,
             notPart: isUserPart ? '' : 'not',
             ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getType() === CampaignTypeEnum.AB
                 ? campaign.getKey()
                 : campaign.getName() + '_' + campaign.getRuleKey(),
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
         return isUserPart;
     }
     /**
@@ -109,14 +107,14 @@ export class CampaignDecisionService {
         // get hash value
         const hashValue = new DecisionMaker().generateHashValue(bucketKey);
         const bucketValue = new DecisionMaker().generateBucketValue(hashValue, Constants.MAX_TRAFFIC_VALUE, multiplier);
-        serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.USER_BUCKET_TO_VARIATION, {
+        serviceContainer.getLogManager().debugLog('USER_BUCKET_TO_VARIATION', {
             userId: bucketingId !== userId ? `${userId} (Seed: ${bucketingId})` : userId,
             ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getKey(),
             percentTraffic,
             bucketValue,
             hashValue,
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
         return this.getVariation(campaign.getVariations(), bucketValue);
     }
     /**
@@ -138,13 +136,13 @@ export class CampaignDecisionService {
             segments = campaign.getSegments();
         }
         if (isObject(segments) && !Object.keys(segments).length) {
-            serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_SKIP, {
+            serviceContainer.getLogManager().infoLog('SEGMENTATION_SKIP', {
                 userId: context.getId(),
                 ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getType() === CampaignTypeEnum.AB
                     ? campaign.getKey()
                     : campaign.getName() + '_' + campaign.getRuleKey(),
-            }));
+            }, { uuid: context.getUuid(), sId: context.getSessionId() });
             attachCustomAttributesForPostSegmentation(context);
             return true;
         }
@@ -153,24 +151,24 @@ export class CampaignDecisionService {
                 .getSegmentationManager()
                 .validateSegmentation(segments, context.getCustomVariables(), context);
             if (!preSegmentationResult) {
-                serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
+                serviceContainer.getLogManager().infoLog('SEGMENTATION_STATUS', {
                     userId: context.getId(),
                     ruleType: getRuleTypeLabel(campaign),
                     campaignKey: campaign.getType() === CampaignTypeEnum.AB
                         ? campaign.getKey()
                         : campaign.getName() + '_' + campaign.getRuleKey(),
                     status: 'failed',
-                }));
+                }, { uuid: context.getUuid(), sId: context.getSessionId() });
                 return false;
             }
-            serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
+            serviceContainer.getLogManager().infoLog('SEGMENTATION_STATUS', {
                 userId: context.getId(),
                 ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getType() === CampaignTypeEnum.AB
                     ? campaign.getKey()
                     : campaign.getName() + '_' + campaign.getRuleKey(),
                 status: 'passed',
-            }));
+            }, { uuid: context.getUuid(), sId: context.getSessionId() });
             attachCustomAttributesForPostSegmentation(context);
             return true;
         }

@@ -34,8 +34,6 @@ var constants_1 = require("../../../constants");
 var DataTypeUtil_1 = require("../../../utils/DataTypeUtil");
 var NetworkServerLessClient_1 = require("../client/NetworkServerLessClient");
 var NetworkBrowserClient_1 = require("../client/NetworkBrowserClient");
-var LogMessageUtil_1 = require("../../../utils/LogMessageUtil");
-var log_messages_1 = require("../../../enums/log-messages");
 var Url_1 = require("../../../constants/Url");
 var NetworkTransportModeEnum_1 = require("../../../enums/NetworkTransportModeEnum");
 var NetworkManager = /** @class */ (function () {
@@ -76,10 +74,10 @@ var NetworkManager = /** @class */ (function () {
             // if env is defined, we expect to be in Node
             // In CommonJS builds `require` exists; in pure ESM it does not.
             if (typeof require === 'function') {
-                this.logManager.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USING_API_WITH_PROCESS, {
+                this.logManager.debugLog('USING_API_WITH_PROCESS', {
                     api: Url_1.HTTPS_PROTOCOL,
                     process: 'defined',
-                }));
+                }, {});
                 // eslint-disable-next-line @typescript-eslint/no-var-requires
                 var NetworkClient = require('../client/NetworkClient').NetworkClient;
                 this.client = client || new NetworkClient(this.logManager, this.httpsAgentConfig); // Use provided client or default to NetworkClient

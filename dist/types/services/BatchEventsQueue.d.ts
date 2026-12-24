@@ -65,7 +65,14 @@ export declare class BatchEventsQueue {
    */
   discardQueuedEvents(): number;
   /**
-   * Flushes the queue and clears the timer
+   * Reads the API name, user UUID, and session id already stored on a queued event.
+   * @param payload - The event payload about to be queued.
+   * @returns The real API name when the event belongs to one, plus the user fields for the log.
+   */
+  private getQueuedEventLogDetails;
+  /**
+   * Flushes the queue and clears the timer.
+   * @returns The flush result from the batch dispatcher.
    */
   flushAndClearTimer(): Promise<Record<string, any>>;
 }

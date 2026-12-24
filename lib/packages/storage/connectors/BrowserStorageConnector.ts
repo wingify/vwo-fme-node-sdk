@@ -16,7 +16,7 @@
 import { Constants } from '../../../constants';
 import { Deferred } from '../../../utils/PromiseUtil';
 import { LogManager } from '../../logger';
-import { isNumber, isBoolean, isNull, isUndefined } from '../../../utils/DataTypeUtil';
+import { isNumber, isBoolean, isNull, isUndefined, isString } from '../../../utils/DataTypeUtil';
 import { getFormattedErrorMessage } from '../../../utils/FunctionUtil';
 import { Connector, ISettingsData } from '../Connector';
 
@@ -80,18 +80,35 @@ export class BrowserStorageConnector extends Connector {
 
     //options.ttl should be greater than 1 minute
     if (!isNumber(options?.ttl) || options.ttl < Constants.MIN_TTL_MS) {
-      this.logManager.debug('TTL is not passed or invalid (less than 1 minute), using default value of 2 hours');
+      this.logManager.debugLog('INVALID_TTL_USING_DEFAULT', {}, {});
       this.ttl = Constants.SETTINGS_TTL;
     } else {
       this.ttl = options?.ttl || Constants.SETTINGS_TTL;
     }
 
     if (!isBoolean(options?.alwaysUseCachedSettings)) {
-      this.logManager.debug('AlwaysUseCachedSettings is not passed or invalid, using default value of false');
+      this.logManager.debugLog('INVALID_ALWAYS_USE_CACHED_SETTINGS', {}, {});
       this.alwaysUseCachedSettings = false;
     } else {
       this.alwaysUseCachedSettings = options?.alwaysUseCachedSettings || false;
     }
+  }
+
+  /**
+   * Builds log metadata for a storage read or write.
+   * The uuid is included only when the caller resolved one.
+   *
+   * @param userUuid - The uuid of the user whose decision was stored or read.
+   * @returns Metadata with uuid when present, otherwise an empty object.
+   */
+  private buildStorageLogMetadata(userUuid?: string): Record<string, string> {
+    // A missing uuid keeps the old account-level log shape.
+    if (!isString(userUuid) || userUuid.length === 0) {
+      return {};
+    }
+
+    // The troubleshooting filter reads uuid from this metadata.
+    return { uuid: userUuid };
   }
 
   /**
@@ -143,7 +160,7 @@ export class BrowserStorageConnector extends Connector {
    * @param {StorageData} data - The data to be stored, containing feature flag or experiment information
    * @returns {Promise<void>} A promise that resolves when the data is successfully stored
    */
-  public set(data: StorageData): Promise<void> {
+  public set(data: StorageData, userUuid?: string): Promise<void> {
     const deferredObject = new Deferred();
     if (this.isDisabled) {
       deferredObject.resolve();
@@ -153,7 +170,8 @@ export class BrowserStorageConnector extends Connector {
         const key = `${data.featureKey}_${data.userId}`;
         storedData[key] = data;
         this.storeData(storedData);
-        this.logManager.info(`Stored data in storage for key: ${key}`);
+        // Attach the user uuid so troubleshooting can filter this log. The stored row stays unchanged.
+        this.logManager.infoLog('STORED_DATA_IN_STORAGE', { key }, this.buildStorageLogMetadata(userUuid));
         deferredObject.resolve();
       } catch (error) {
         this.logManager.errorLog(
@@ -177,7 +195,7 @@ export class BrowserStorageConnector extends Connector {
    * @param {string} userId - The ID of the user
    * @returns {Promise<StorageData | Record<string, any>>} A promise that resolves to the stored data or {} if not found
    */
-  public get(featureKey: string, userId: string): Promise<StorageData | Record<string, any>> {
+  public get(featureKey: string, userId: string, userUuid?: string): Promise<StorageData | Record<string, any>> {
     const deferredObject = new Deferred();
     if (this.isDisabled) {
       deferredObject.resolve({});
@@ -186,7 +204,8 @@ export class BrowserStorageConnector extends Connector {
         const storedData = this.getStoredData();
         const key = `${featureKey}_${userId}`;
         const dataToReturn = storedData[key] ?? {};
-        this.logManager.info(`Retrieved data from storage for key: ${key}`);
+        // Attach the user uuid so troubleshooting can filter this log.
+        this.logManager.infoLog('RETRIEVED_DATA_FROM_STORAGE', { key }, this.buildStorageLogMetadata(userUuid));
         deferredObject.resolve(dataToReturn);
       } catch (error) {
         this.logManager.errorLog(

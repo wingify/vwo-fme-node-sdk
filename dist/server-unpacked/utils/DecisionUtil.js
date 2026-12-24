@@ -54,14 +54,12 @@ exports.evaluateTrafficAndGetVariation = exports.checkWhitelistingAndPreSeg = vo
  */
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
 var StatusEnum_1 = require("../enums/StatusEnum");
-var log_messages_1 = require("../enums/log-messages");
 var VariationModel_1 = require("../models/campaign/VariationModel");
 var decision_maker_1 = require("../packages/decision-maker");
 var CampaignDecisionService_1 = require("../services/CampaignDecisionService");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var constants_1 = require("../constants");
 var CampaignUtil_1 = require("./CampaignUtil");
-var LogMessageUtil_1 = require("./LogMessageUtil");
 var MegUtil_1 = require("./MegUtil");
 var UuidUtil_1 = require("./UuidUtil");
 var StorageDecorator_1 = require("../decorators/StorageDecorator");
@@ -103,11 +101,11 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                 // check if the user is on the forced off list
                 if (_a) {
                     // Log that Forced OUT matched for this user
-                    serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_FORCED_OFF, {
+                    serviceContainer.getLogManager().infoLog('WHITELISTING_FORCED_OFF', {
                         userId: context.getId(),
                         ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                         campaignKey: _forceCampaignKey(campaign),
-                    }));
+                    }, { uuid: context.getUuid(), sId: context.getSessionId() });
                     // Third value: campaign pre-seg was not the failure (forced off).
                     return [2 /*return*/, [false, null, true]];
                 }
@@ -119,12 +117,12 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
                 }
                 return [3 /*break*/, 5];
             case 4:
-                serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_SKIP, {
+                serviceContainer.getLogManager().infoLog('WHITELISTING_SKIP', {
                     userId: context.getId(),
                     ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                     campaignKey: _forceCampaignKey(campaign),
                     variation: '',
-                }));
+                }, { uuid: context.getUuid(), sId: context.getSessionId() });
                 _b.label = 5;
             case 5:
                 // userlist segment is also available for campaign pre segmentation
@@ -155,10 +153,10 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
             case 7:
                 storedData = _b.sent();
                 if (storedData && storedData.experimentKey && storedData.experimentId) {
-                    serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.MEG_CAMPAIGN_FOUND_IN_STORAGE, {
+                    serviceContainer.getLogManager().infoLog('MEG_CAMPAIGN_FOUND_IN_STORAGE', {
                         campaignKey: storedData.experimentKey,
                         userId: context.getId(),
-                    }));
+                    }, { uuid: context.getUuid(), sId: context.getSessionId() });
                     if (storedData.experimentId === campaignId) {
                         // return the campaign if the called campaignId matches
                         if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
@@ -237,24 +235,24 @@ var evaluateTrafficAndGetVariation = function (serviceContainer, campaign, conte
     var bucketingSeed = context.getBucketingSeed();
     var bucketingId = bucketingSeed || userId;
     if (!variation) {
-        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_CAMPAIGN_BUCKET_INFO, {
+        serviceContainer.getLogManager().infoLog('USER_CAMPAIGN_BUCKET_INFO', {
             ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                 ? campaign.getKey()
                 : campaign.getName() + '_' + campaign.getRuleKey(),
             userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
             status: 'did not get any variation',
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
         return null;
     }
-    serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_CAMPAIGN_BUCKET_INFO, {
+    serviceContainer.getLogManager().infoLog('USER_CAMPAIGN_BUCKET_INFO', {
         ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
         campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
             ? campaign.getKey()
             : campaign.getName() + '_' + campaign.getRuleKey(),
         userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
         status: "got variation:".concat(variation.getKey()),
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     return variation;
 };
 exports.evaluateTrafficAndGetVariation = evaluateTrafficAndGetVariation;
@@ -278,13 +276,13 @@ var _checkCampaignWhitelisting = function (campaign, context, serviceContainer) 
                 status = whitelistingResult ? StatusEnum_1.StatusEnum.PASSED : StatusEnum_1.StatusEnum.FAILED;
                 variationName = whitelistingResult ? whitelistingResult.variation.getKey() : '';
                 variationString = variationName ? "for variation: ".concat(variationName) : '';
-                serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_STATUS, {
+                serviceContainer.getLogManager().infoLog('WHITELISTING_STATUS', {
                     userId: context.getId(),
                     ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                     campaignKey: _forceCampaignKey(campaign),
                     status: status,
                     variationString: variationString,
-                }));
+                }, { uuid: context.getUuid(), sId: context.getSessionId() });
                 return [2 /*return*/, whitelistingResult];
         }
     });
@@ -320,12 +318,12 @@ var _evaluateWhitelisting = function (campaign, context, serviceContainer) { ret
                             switch (_a.label) {
                                 case 0:
                                     if ((0, DataTypeUtil_1.isObject)(variation.getSegments()) && !Object.keys(variation.getSegments()).length) {
-                                        serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_SKIP, {
+                                        serviceContainer.getLogManager().infoLog('WHITELISTING_SKIP', {
                                             userId: context.getId(),
                                             ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                                             campaignKey: _forceCampaignKey(campaign),
                                             variation: variation.getKey() ? "for variation: ".concat(variation.getKey()) : '',
-                                        }));
+                                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                                         return [2 /*return*/, { matched: false, variation: variation }];
                                     }
                                     if (!(0, DataTypeUtil_1.isObject)(variation.getSegments())) {
@@ -546,12 +544,12 @@ var _evaluateVariationWhitelistedSegments = function (campaign, context, service
                 whitelistSegments = variation.getWhitelistedSegments();
                 // return if the variation does not have any whitelisted segments
                 if (!(0, DataTypeUtil_1.isObject)(whitelistSegments) || !Object.keys(whitelistSegments).length) {
-                    serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_SKIP, {
+                    serviceContainer.getLogManager().infoLog('WHITELISTING_SKIP', {
                         userId: context.getId(),
                         ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                         campaignKey: _forceCampaignKey(campaign),
                         variation: '',
-                    }));
+                    }, { uuid: context.getUuid(), sId: context.getSessionId() });
                     return [2 /*return*/];
                 }
                 forceOnSegments = _forceOnSegmentsOnly(whitelistSegments);

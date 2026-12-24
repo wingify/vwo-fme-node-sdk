@@ -16,7 +16,6 @@
 import { Constants } from '../constants/index.js';
 import { StorageDecorator } from '../decorators/StorageDecorator.js';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum.js';
-import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
 import { CampaignModel } from '../models/campaign/CampaignModel.js';
 import { VariationModel } from '../models/campaign/VariationModel.js';
 import { DecisionMaker } from '../packages/decision-maker/index.js';
@@ -27,7 +26,6 @@ import { isArray, isObject, isUndefined } from './DataTypeUtil.js';
 import { evaluateTrafficAndGetVariation } from './DecisionUtil.js';
 import { getMatchedHoldouts } from './HoldoutUtil.js';
 import { cloneObject, getFeatureFromKey, getSpecificRulesBasedOnType } from './FunctionUtil.js';
-import { buildMessage } from './LogMessageUtil.js';
 /**
  * Evaluates groups for a given feature and group ID.
  *
@@ -54,11 +52,11 @@ export const evaluateGroups = async (serviceContainer, feature, groupId, evaluat
         const storedIsInHoldoutId = storedData?.isInHoldoutId ?? storedData?.holdoutGroupId;
         if (storedIsInHoldoutId && (isArray(storedIsInHoldoutId) ? storedIsInHoldoutId.length > 0 : true)) {
             featureToSkip.push(featureKey);
-            serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.PART_OF_HOLDOUT_IN_MEG, {
+            serviceContainer.getLogManager().debugLog('PART_OF_HOLDOUT_IN_MEG', {
                 featureKey: featureKey,
                 holdoutId: storedIsInHoldoutId,
                 userId: context.getId(),
-            }));
+            }, { uuid: context.getUuid(), sId: context.getSessionId() });
             continue;
         }
         const { matchedHoldouts } = await getMatchedHoldouts(serviceContainer, feature, context, storedData);
@@ -70,11 +68,11 @@ export const evaluateGroups = async (serviceContainer, feature, groupId, evaluat
                 context,
                 isInHoldoutId: matchedHoldouts.map((holdout) => holdout.getId()),
             }, storageService, serviceContainer);
-            serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.PART_OF_HOLDOUT_IN_MEG, {
+            serviceContainer.getLogManager().debugLog('PART_OF_HOLDOUT_IN_MEG', {
                 featureKey: featureKey,
                 holdoutId: qualifiedHoldoutIds,
                 userId: context.getId(),
-            }));
+            }, { uuid: context.getUuid(), sId: context.getSessionId() });
         }
         else {
             // evaluate the feature rollout rules
@@ -163,9 +161,9 @@ const _isRolloutRuleForFeaturePassed = async (serviceContainer, feature, evaluat
         return false;
     }
     // no rollout rule, evaluate experiments
-    serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_SKIP_ROLLOUT_EVALUATE_EXPERIMENTS, {
+    serviceContainer.getLogManager().infoLog('MEG_SKIP_ROLLOUT_EVALUATE_EXPERIMENTS', {
         featureKey: feature.getKey(),
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     return true;
 };
 /**
@@ -191,10 +189,10 @@ const _getEligbleCampaigns = async (serviceContainer, campaignMap, context, stor
                 if (storedData.experimentKey && storedData.experimentKey === campaign.getKey()) {
                     const variation = getVariationFromCampaignKey(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
                     if (variation) {
-                        serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_CAMPAIGN_FOUND_IN_STORAGE, {
+                        serviceContainer.getLogManager().infoLog('MEG_CAMPAIGN_FOUND_IN_STORAGE', {
                             campaignKey: storedData.experimentKey,
                             userId: context.getId(),
-                        }));
+                        }, { uuid: context.getUuid(), sId: context.getSessionId() });
                         if (eligibleCampaignsWithStorage.findIndex((item) => item.key === campaign.getKey()) === -1) {
                             eligibleCampaignsWithStorage.push(campaign);
                         }
@@ -205,12 +203,12 @@ const _getEligbleCampaigns = async (serviceContainer, campaignMap, context, stor
             // Check if user is eligible for the campaign
             if ((await new CampaignDecisionService().getPreSegmentationDecision(new CampaignModel().modelFromDictionary(campaign), context, serviceContainer)) &&
                 new CampaignDecisionService().isUserPartOfCampaign(context, campaign, serviceContainer)) {
-                serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_CAMPAIGN_ELIGIBLE, {
+                serviceContainer.getLogManager().infoLog('MEG_CAMPAIGN_ELIGIBLE', {
                     campaignKey: campaign.getType() === CampaignTypeEnum.AB
                         ? campaign.getKey()
                         : campaign.getName() + '_' + campaign.getRuleKey(),
                     userId: context.getId(),
-                }));
+                }, { uuid: context.getUuid(), sId: context.getSessionId() });
                 eligibleCampaigns.push(campaign);
                 continue;
             }
@@ -245,14 +243,14 @@ const _findWinnerCampaignAmongEligibleCampaigns = async (serviceContainer, featu
     // if eligibleCampaignsWithStorage has only one campaign, then that campaign is the winner
     if (eligibleCampaignsWithStorage.length === 1) {
         winnerCampaign = eligibleCampaignsWithStorage[0];
-        serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_WINNER_CAMPAIGN, {
+        serviceContainer.getLogManager().infoLog('MEG_WINNER_CAMPAIGN', {
             campaignKey: eligibleCampaignsWithStorage[0].getType() === CampaignTypeEnum.AB
                 ? eligibleCampaignsWithStorage[0].getKey()
                 : eligibleCampaignsWithStorage[0].getName() + '_' + eligibleCampaignsWithStorage[0].getRuleKey(),
             groupId,
             userId: context.getId(),
             algo: '',
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
     }
     else if (eligibleCampaignsWithStorage.length > 1 && megAlgoNumber === Constants.RANDOM_ALGO) {
         // if eligibleCampaignsWithStorage has more than one campaign and algo is random, then find the winner using random algo
@@ -265,14 +263,14 @@ const _findWinnerCampaignAmongEligibleCampaigns = async (serviceContainer, featu
     if (eligibleCampaignsWithStorage.length === 0) {
         if (eligibleCampaigns.length === 1) {
             winnerCampaign = eligibleCampaigns[0];
-            serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_WINNER_CAMPAIGN, {
+            serviceContainer.getLogManager().infoLog('MEG_WINNER_CAMPAIGN', {
                 campaignKey: eligibleCampaigns[0].getType() === CampaignTypeEnum.AB
                     ? eligibleCampaigns[0].getKey()
                     : eligibleCampaigns[0].getName() + '_' + eligibleCampaigns[0].getRuleKey(),
                 groupId,
                 userId: context.getId(),
                 algo: '',
-            }));
+            }, { uuid: context.getUuid(), sId: context.getSessionId() });
         }
         else if (eligibleCampaigns.length > 1 && megAlgoNumber === Constants.RANDOM_ALGO) {
             winnerCampaign = _normalizeWeightsAndFindWinningCampaign(serviceContainer, eligibleCampaigns, context, campaignIds, groupId, storageService);
@@ -304,14 +302,14 @@ const _normalizeWeightsAndFindWinningCampaign = (serviceContainer, shortlistedCa
     // re-distribute the traffic for each camapign
     setCampaignAllocation(shortlistedCampaigns);
     const winnerCampaign = new CampaignDecisionService().getVariation(shortlistedCampaigns, new DecisionMaker().calculateBucketValue(getBucketingSeed(context.getBucketingSeed() || context.getId(), undefined, groupId)));
-    serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_WINNER_CAMPAIGN, {
+    serviceContainer.getLogManager().infoLog('MEG_WINNER_CAMPAIGN', {
         campaignKey: winnerCampaign.getType() === CampaignTypeEnum.AB
             ? winnerCampaign.getKey()
             : winnerCampaign.getKey() + '_' + winnerCampaign.getRuleKey(),
         groupId,
         userId: context.getId(),
         algo: 'using random algorithm',
-    }));
+    }, { uuid: context.getUuid(), sId: context.getSessionId() });
     if (winnerCampaign) {
         new StorageDecorator().setDataInStorage({
             featureKey: `${Constants.META_MEG_KEY}${groupId}`,
@@ -393,24 +391,20 @@ const _getCampaignUsingAdvancedAlgo = (serviceContainer, shortlistedCampaigns, c
     // WinnerCampaign should not be null, in case when winnerCampaign hasn't been found through PriorityOrder and
     // also shortlistedCampaigns and wt array does not have a single campaign id in common
     if (winnerCampaign) {
-        serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.MEG_WINNER_CAMPAIGN, {
+        serviceContainer.getLogManager().infoLog('MEG_WINNER_CAMPAIGN', {
             campaignKey: winnerCampaign.type === CampaignTypeEnum.AB
                 ? winnerCampaign.key
                 : winnerCampaign.key + '_' + winnerCampaign.ruleKey,
             groupId,
             userId: context.getId(),
             algo: 'using advanced algorithm',
-        }));
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
     }
     else {
-        // TODO -- Log the error message
-        // LogManager.Instance.info(
-        //   buildMessage(InfoLogMessagesEnum.MEG_NO_WINNER_CAMPAIGN, {
-        //     groupId,
-        //     userId: context.getId(),
-        //   }),
-        // );
-        serviceContainer.getLogManager().info(`No winner campaign found for MEG group: ${groupId}`);
+        serviceContainer.getLogManager().infoLog('MEG_NO_WINNER_CAMPAIGN', {
+            groupId,
+            userId: context.getId(),
+        }, { uuid: context.getUuid(), sId: context.getSessionId() });
     }
     if (winnerCampaign) {
         new StorageDecorator().setDataInStorage({

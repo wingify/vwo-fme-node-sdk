@@ -22,6 +22,22 @@ import { SettingsModel } from '../models/settings/SettingsModel';
 import { LogManager } from '../packages/logger';
 import { buildMessage } from './LogMessageUtil';
 import { FeatureModel } from '../models/campaign/FeatureModel';
+
+/**
+ * Log label for rule-type messages (rollout / personalize / experiment).
+ * @param {CampaignModel} campaign - Campaign being evaluated
+ * @returns {string} Rule type label used in decision/whitelisting logs
+ */
+export function getRuleTypeLabel(campaign: CampaignModel): string {
+  if (campaign.getType() === CampaignTypeEnum.ROLLOUT) {
+    return 'rollout';
+  }
+  if (campaign.getType() === CampaignTypeEnum.PERSONALIZE) {
+    return 'personalize';
+  }
+  return 'experiment';
+}
+
 /**
  * Sets the variation allocation for a given campaign based on its type.
  * If the campaign type is ROLLOUT or PERSONALIZE, it handles the campaign using `_handleRolloutCampaign`.
@@ -44,6 +60,7 @@ export function setVariationAllocation(campaign: CampaignModel, logManager: LogM
       logManager.info(
         buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
           variationKey: variation.getKey(),
+          ruleType: getRuleTypeLabel(campaign),
           campaignKey: campaign.getKey(),
           variationWeight: variation.getWeight(),
           startRange: variation.getStartRangeVariation(),
@@ -430,6 +447,7 @@ function _handleRolloutCampaign(campaign: CampaignModel, logManager: LogManager)
     logManager.info(
       buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
         variationKey: variation.getKey(),
+        ruleType: getRuleTypeLabel(campaign),
         campaignKey: campaign.getKey(),
         variationWeight: variation.getWeight(),
         startRange: 1,

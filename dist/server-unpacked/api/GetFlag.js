@@ -307,7 +307,7 @@ var FlagApi = /** @class */ (function () {
      */
     FlagApi.evaluateFlag = function (featureKey, context, serviceContainer, skipStoredDecision) {
         return __awaiter(this, void 0, void 0, function () {
-            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, lastSectionFailure, winningOutcome, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, _a, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _b, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _c, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _d, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations, qualifiedHoldoutNames, holdoutResult, _e, holdoutEvaluations_1, evaluation, holdout, result, _f, _g, _h, holdoutPayloads_2, payload, _j, holdoutEvaluations_2, evaluation, holdout, _k, _l, _m, _o, _p, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _q, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, rolloutSegmentPass, rolloutSegments, rolloutFailReasons, rolloutRuleFailed, passedRolloutCampaign, variation, rolloutSegments, payload, _r, _s, _t, _u, rolloutTrafficFailed, _v, _w, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, sectionCodeForRule, winningStageForRule, _x, experimentRules_1, rule, sectionCode, _y, preSegmentationResult, whitelistedObject, updatedDecision, payload, experimentSegmentPass, experimentSegments, experimentFailReasons, experimentRuleFailed, campaign, variation, experimentSegments, matchedSectionCode, _z, _0, _1, _2, payload, experimentTrafficFailed, _3, _4, payload, variationToReturn, variationModel;
+            var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, lastSectionFailure, winningOutcome, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, _a, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _b, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _c, holdoutPayloads_1, payload, variation, storedCampaign, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _d, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations, qualifiedHoldoutNames, holdoutResult, _e, holdoutEvaluations_1, evaluation, holdout, result, _f, _g, _h, holdoutPayloads_2, payload, _j, holdoutEvaluations_2, evaluation, holdout, _k, _l, _m, _o, _p, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _q, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, rolloutSegmentPass, rolloutSegments, rolloutFailReasons, rolloutRuleFailed, passedRolloutCampaign, variation, rolloutSegments, payload, _r, _s, _t, _u, rolloutTrafficFailed, _v, _w, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, sectionCodeForRule, winningStageForRule, _x, experimentRules_1, rule, sectionCode, _y, preSegmentationResult, whitelistedObject, updatedDecision, payload, experimentSegmentPass, experimentSegments, experimentFailReasons, experimentRuleFailed, campaign, variation, experimentSegments, matchedSectionCode, _z, _0, _1, _2, payload, experimentTrafficFailed, _3, _4, payload, variationToReturn, variationModel;
             var _5, _6, _7, _8, _9, _10;
             var _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25;
             return __generator(this, function (_26) {
@@ -428,9 +428,14 @@ var FlagApi = /** @class */ (function () {
                         if (!storedData.experimentKey) return [3 /*break*/, 13];
                         variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
                         if (!variation) return [3 /*break*/, 13];
+                        storedCampaign = serviceContainer
+                            .getSettings()
+                            .getCampaigns()
+                            .find(function (campaign) { return campaign.getKey() === storedData.experimentKey; });
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
+                            ruleType: storedCampaign ? (0, CampaignUtil_1.getRuleTypeLabel)(storedCampaign) : 'experiment',
                             experimentType: 'experiment',
                             experimentKey: storedData.experimentKey,
                         }));
@@ -468,6 +473,7 @@ var FlagApi = /** @class */ (function () {
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
+                            ruleType: 'rollout',
                             experimentType: 'rollout',
                             experimentKey: storedData.rolloutKey,
                         }));
@@ -582,6 +588,7 @@ var FlagApi = /** @class */ (function () {
                             notInHoldoutId: notMatchedHoldouts.map(function (holdout) { return holdout.getId(); }),
                         }, storageService, serviceContainer);
                         decision['isEnabled'] = false;
+                        _sanitizeDecisionForIntegrations(decision, context);
                         serviceContainer.getHooksService().set(decision);
                         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
                         if (!shouldFireImpressionEvents) return [3 /*break*/, 26];
@@ -1066,6 +1073,7 @@ var FlagApi = /** @class */ (function () {
                             }, storageService, serviceContainer);
                         }
                         // call integration callback, if defined
+                        _sanitizeDecisionForIntegrations(decision, context);
                         serviceContainer.getHooksService().set(decision);
                         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
                         // send debug event, if debugger is enabled
@@ -1151,6 +1159,25 @@ var FlagApi = /** @class */ (function () {
 }());
 exports.FlagApi = FlagApi;
 // Not PRIVATE methods but helper methods. If need be, move them to some util file to be reused by other API(s)
+/**
+ * Shape the integrations callback payload only:
+ * root-level uuidID (hashed), plain _vwoUserId in variationTargetingVariables,
+ * and drop internal _wingifyUserId. Force-list matching on context is left unchanged.
+ *
+ * @param {Record<string, any>} decision - Integrations decision object to sanitize.
+ * @param {ContextModel} context - User context containing user ID and hashed UUID.
+ * @returns {void}
+ */
+function _sanitizeDecisionForIntegrations(decision, context) {
+    decision.uuidID = context.getUuid();
+    var targeting = decision === null || decision === void 0 ? void 0 : decision.variationTargetingVariables;
+    if (!(0, DataTypeUtil_1.isObject)(targeting)) {
+        return;
+    }
+    var rest = __assign({}, targeting);
+    delete rest._wingifyUserId;
+    decision.variationTargetingVariables = __assign(__assign({}, rest), { _vwoUserId: context.getId() });
+}
 /** Save getFlag outcome to client storage. No-op in QA mode or for QA-forced flags. */
 function persistGetFlagDecision(featureKey, data, storageService, serviceContainer) {
     if (serviceContainer.isQaMode()) {

@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.getRuleTypeLabel = getRuleTypeLabel;
 exports.setVariationAllocation = setVariationAllocation;
 exports.assignRangeValues = assignRangeValues;
 exports.scaleVariationWeights = scaleVariationWeights;
@@ -37,6 +38,20 @@ var log_messages_1 = require("../enums/log-messages");
 var VariationModel_1 = require("../models/campaign/VariationModel");
 var LogMessageUtil_1 = require("./LogMessageUtil");
 /**
+ * Log label for rule-type messages (rollout / personalize / experiment).
+ * @param {CampaignModel} campaign - Campaign being evaluated
+ * @returns {string} Rule type label used in decision/whitelisting logs
+ */
+function getRuleTypeLabel(campaign) {
+    if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT) {
+        return 'rollout';
+    }
+    if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
+        return 'personalize';
+    }
+    return 'experiment';
+}
+/**
  * Sets the variation allocation for a given campaign based on its type.
  * If the campaign type is ROLLOUT or PERSONALIZE, it handles the campaign using `_handleRolloutCampaign`.
  * Otherwise, it assigns range values to each variation in the campaign.
@@ -58,6 +73,7 @@ function setVariationAllocation(campaign, logManager) {
             // Log the range allocation for debugging
             logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
                 variationKey: variation.getKey(),
+                ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getKey(),
                 variationWeight: variation.getWeight(),
                 startRange: variation.getStartRangeVariation(),
@@ -411,6 +427,7 @@ function _handleRolloutCampaign(campaign, logManager) {
         variation.setEndRange(endRange);
         logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
             variationKey: variation.getKey(),
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getKey(),
             variationWeight: variation.getWeight(),
             startRange: 1,

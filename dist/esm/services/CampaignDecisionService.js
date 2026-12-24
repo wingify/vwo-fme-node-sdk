@@ -17,16 +17,18 @@ import { DecisionMaker } from '../packages/decision-maker/index.js';
 import { Constants } from '../constants/index.js';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum.js';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
+import { getRuleTypeLabel } from '../utils/CampaignUtil.js';
 import { isObject } from '../utils/DataTypeUtil.js';
 import { buildMessage } from '../utils/LogMessageUtil.js';
 export class CampaignDecisionService {
     /**
      * Calculate if this user should become part of the campaign or not
      *
-     * @param {String} userId the unique ID assigned to a user
-     * @param {Object} campaign fot getting the value of traffic allotted to the campaign
+     * @param {ContextModel} context - User context containing the unique user ID and bucketing seed
+     * @param {CampaignModel} campaign - Campaign for getting the value of traffic allotted to the campaign
+     * @param {ServiceContainer} serviceContainer - Shared SDK service container
      *
-     * @return {Boolean} if User is a part of Campaign or not
+     * @return {boolean} if User is a part of Campaign or not
      */
     isUserPartOfCampaign(context, campaign, serviceContainer) {
         if (!campaign || !context.getId()) {
@@ -50,6 +52,7 @@ export class CampaignDecisionService {
         serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.USER_PART_OF_CAMPAIGN, {
             userId: bucketingId !== userId ? `${userId} (Seed: ${bucketingId})` : userId,
             notPart: isUserPart ? '' : 'not',
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getType() === CampaignTypeEnum.AB
                 ? campaign.getKey()
                 : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -107,6 +110,7 @@ export class CampaignDecisionService {
         const bucketValue = new DecisionMaker().generateBucketValue(hashValue, Constants.MAX_TRAFFIC_VALUE, multiplier);
         serviceContainer.getLogManager().debug(buildMessage(DebugLogMessagesEnum.USER_BUCKET_TO_VARIATION, {
             userId: bucketingId !== userId ? `${userId} (Seed: ${bucketingId})` : userId,
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getKey(),
             percentTraffic,
             bucketValue,
@@ -114,6 +118,14 @@ export class CampaignDecisionService {
         }));
         return this.getVariation(campaign.getVariations(), bucketValue);
     }
+    /**
+     * Evaluates pre-segmentation rules for a campaign against the user context.
+     *
+     * @param {CampaignModel} campaign - Campaign being evaluated
+     * @param {ContextModel} context - User context for segmentation evaluation
+     * @param {ServiceContainer} serviceContainer - Shared SDK service container
+     * @returns {Promise<boolean>} True if the user passes pre-segmentation, false otherwise
+     */
     async getPreSegmentationDecision(campaign, context, serviceContainer) {
         // validate segmentation
         const campaignType = campaign.getType();
@@ -127,6 +139,7 @@ export class CampaignDecisionService {
         if (isObject(segments) && !Object.keys(segments).length) {
             serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_SKIP, {
                 userId: context.getId(),
+                ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getType() === CampaignTypeEnum.AB
                     ? campaign.getKey()
                     : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -140,6 +153,7 @@ export class CampaignDecisionService {
             if (!preSegmentationResult) {
                 serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
                     userId: context.getId(),
+                    ruleType: getRuleTypeLabel(campaign),
                     campaignKey: campaign.getType() === CampaignTypeEnum.AB
                         ? campaign.getKey()
                         : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -149,6 +163,7 @@ export class CampaignDecisionService {
             }
             serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
                 userId: context.getId(),
+                ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getType() === CampaignTypeEnum.AB
                     ? campaign.getKey()
                     : campaign.getName() + '_' + campaign.getRuleKey(),

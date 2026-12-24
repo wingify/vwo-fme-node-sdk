@@ -16,6 +16,7 @@
 
 import { init, IVWOOptions } from '../../lib';
 import { WingifyBuilder } from '../../lib/WingifyBuilder';
+import { getUUID } from '../../lib/utils/UuidUtil';
 import {
   MULTI_ROLLOUT_FORCE_SECOND_SETTINGS,
   PERSONALIZE_FORCE_USERS_SETTINGS,
@@ -308,6 +309,30 @@ describe('Force users for Rollout and Personalize', () => {
     expect(forced.getVariable('string', '')).toBe('forced_personalize');
     expect(other.isEnabled()).toBe(false);
   });
+
+  // -------------------------------------------------------------------------
+  // Integrations callback sanitization
+  // -------------------------------------------------------------------------
+
+  it('integrationsCallbackExposesUuidIdAndPlainVwoUserIdWithoutWingifyUserId', async () => {
+    let decisionPayload: Record<string, any> | null = null;
+    const accountId = '123456';
+    const vwoClient = await initVWOWithSettings(ROLLOUT_FORCE_USERS_SETTINGS, {
+      callback: (properties) => {
+        decisionPayload = properties;
+      },
+    });
+
+    const flag = await vwoClient.getFlag('feature1', { id: FORCED_USER });
+    const expectedUuid = getUUID(FORCED_USER, accountId);
+
+    expect(flag.isEnabled()).toBe(true);
+    expect(decisionPayload).not.toBeNull();
+    expect(decisionPayload).toHaveProperty('uuidID', expectedUuid);
+    expect(decisionPayload.variationTargetingVariables).toBeDefined();
+    expect(decisionPayload.variationTargetingVariables._vwoUserId).toBe(FORCED_USER);
+    expect(decisionPayload.variationTargetingVariables).not.toHaveProperty('_wingifyUserId');
+  });
 });
 
 const QA_FORCED_HASH = '2379B0C13B8F50D6ADCCD1CE321D4D67';
@@ -350,10 +375,11 @@ function rolloutForceOffOnlySettings() {
   return rolloutWithForceList({ and: [{ not: orUsers(QA_FORCED_HASH) }] });
 }
 
-async function initVWOWithSettings(settings: Record<string, unknown>) {
+async function initVWOWithSettings(settings: Record<string, unknown>, integrations?: IVWOOptions['integrations']) {
   const vwoOptions: IVWOOptions = {
     accountId: '123456',
     sdkKey: 'abcdef',
+    ...(integrations ? { integrations } : {}),
   };
 
   const vwoBuilder = new WingifyBuilder(vwoOptions);
@@ -363,5 +389,6 @@ async function initVWOWithSettings(settings: Record<string, unknown>) {
     sdkKey: 'sdk-key',
     accountId: '123456',
     vwoBuilder,
+    ...(integrations ? { integrations } : {}),
   });
 }

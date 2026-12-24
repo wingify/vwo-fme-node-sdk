@@ -22,7 +22,7 @@ import { VariableModel } from '../models/campaign/VariableModel.js';
 import { VariationModel } from '../models/campaign/VariationModel.js';
 import { LogLevelEnum } from '../packages/logger/index.js';
 import { StorageService } from '../services/StorageService.js';
-import { getCampaignKeyFromCampaignId, getVariationFromCampaignKey, isFeatureIdPresentInSettings, } from '../utils/CampaignUtil.js';
+import { getCampaignKeyFromCampaignId, getRuleTypeLabel, getVariationFromCampaignKey, isFeatureIdPresentInSettings, } from '../utils/CampaignUtil.js';
 import { isObject, isArray } from '../utils/DataTypeUtil.js';
 import { evaluateTrafficAndGetVariation } from '../utils/DecisionUtil.js';
 import { getAllExperimentRules, getFeatureFromKey, getSpecificRulesBasedOnType } from '../utils/FunctionUtil.js';
@@ -352,9 +352,14 @@ export class FlagApi {
                 if (storedData.experimentKey) {
                     const variation = getVariationFromCampaignKey(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
                     if (variation) {
+                        const storedCampaign = serviceContainer
+                            .getSettings()
+                            .getCampaigns()
+                            .find((campaign) => campaign.getKey() === storedData.experimentKey);
                         serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                             variationKey: variation.getKey(),
                             userId: context.getId(),
+                            ruleType: storedCampaign ? getRuleTypeLabel(storedCampaign) : 'experiment',
                             experimentType: 'experiment',
                             experimentKey: storedData.experimentKey,
                         }));
@@ -391,6 +396,7 @@ export class FlagApi {
                     serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
                         variationKey: variation.getKey(),
                         userId: context.getId(),
+                        ruleType: 'rollout',
                         experimentType: 'rollout',
                         experimentKey: storedData.rolloutKey,
                     }));
@@ -495,6 +501,7 @@ export class FlagApi {
                     notInHoldoutId: notMatchedHoldouts.map((holdout) => holdout.getId()),
                 }, storageService, serviceContainer);
                 decision['isEnabled'] = false;
+                _sanitizeDecisionForIntegrations(decision, context);
                 serviceContainer.getHooksService().set(decision);
                 serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
                 if (shouldFireImpressionEvents) {
@@ -915,6 +922,7 @@ export class FlagApi {
             }, storageService, serviceContainer);
         }
         // call integration callback, if defined
+        _sanitizeDecisionForIntegrations(decision, context);
         serviceContainer.getHooksService().set(decision);
         serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
         // send debug event, if debugger is enabled
@@ -999,6 +1007,28 @@ export class FlagApi {
     }
 }
 // Not PRIVATE methods but helper methods. If need be, move them to some util file to be reused by other API(s)
+/**
+ * Shape the integrations callback payload only:
+ * root-level uuidID (hashed), plain _vwoUserId in variationTargetingVariables,
+ * and drop internal _wingifyUserId. Force-list matching on context is left unchanged.
+ *
+ * @param {Record<string, any>} decision - Integrations decision object to sanitize.
+ * @param {ContextModel} context - User context containing user ID and hashed UUID.
+ * @returns {void}
+ */
+function _sanitizeDecisionForIntegrations(decision, context) {
+    decision.uuidID = context.getUuid();
+    const targeting = decision?.variationTargetingVariables;
+    if (!isObject(targeting)) {
+        return;
+    }
+    const rest = { ...targeting };
+    delete rest._wingifyUserId;
+    decision.variationTargetingVariables = {
+        ...rest,
+        _vwoUserId: context.getId(),
+    };
+}
 /** Save getFlag outcome to client storage. No-op in QA mode or for QA-forced flags. */
 function persistGetFlagDecision(featureKey, data, storageService, serviceContainer) {
     if (serviceContainer.isQaMode()) {

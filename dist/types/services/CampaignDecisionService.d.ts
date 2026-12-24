@@ -28,10 +28,11 @@ export declare class CampaignDecisionService implements ICampaignDecisionService
   /**
    * Calculate if this user should become part of the campaign or not
    *
-   * @param {String} userId the unique ID assigned to a user
-   * @param {Object} campaign fot getting the value of traffic allotted to the campaign
+   * @param {ContextModel} context - User context containing the unique user ID and bucketing seed
+   * @param {CampaignModel} campaign - Campaign for getting the value of traffic allotted to the campaign
+   * @param {ServiceContainer} serviceContainer - Shared SDK service container
    *
-   * @return {Boolean} if User is a part of Campaign or not
+   * @return {boolean} if User is a part of Campaign or not
    */
   isUserPartOfCampaign(context: ContextModel, campaign: CampaignModel, serviceContainer: ServiceContainer): boolean;
   /**
@@ -58,6 +59,14 @@ export declare class CampaignDecisionService implements ICampaignDecisionService
     campaign: CampaignModel,
     serviceContainer: ServiceContainer,
   ): VariationModel;
+  /**
+   * Evaluates pre-segmentation rules for a campaign against the user context.
+   *
+   * @param {CampaignModel} campaign - Campaign being evaluated
+   * @param {ContextModel} context - User context for segmentation evaluation
+   * @param {ServiceContainer} serviceContainer - Shared SDK service container
+   * @returns {Promise<boolean>} True if the user passes pre-segmentation, false otherwise
+   */
   getPreSegmentationDecision(
     campaign: CampaignModel,
     context: ContextModel,

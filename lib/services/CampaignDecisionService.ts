@@ -22,6 +22,7 @@ import { CampaignTypeEnum } from '../enums/CampaignTypeEnum';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
 import { CampaignModel } from '../models/campaign/CampaignModel';
 import { ContextModel } from '../models/user/ContextModel';
+import { getRuleTypeLabel } from '../utils/CampaignUtil';
 import { isObject } from '../utils/DataTypeUtil';
 import { buildMessage } from '../utils/LogMessageUtil';
 import { ServiceContainer } from './ServiceContainer';
@@ -53,10 +54,11 @@ export class CampaignDecisionService implements ICampaignDecisionService {
   /**
    * Calculate if this user should become part of the campaign or not
    *
-   * @param {String} userId the unique ID assigned to a user
-   * @param {Object} campaign fot getting the value of traffic allotted to the campaign
+   * @param {ContextModel} context - User context containing the unique user ID and bucketing seed
+   * @param {CampaignModel} campaign - Campaign for getting the value of traffic allotted to the campaign
+   * @param {ServiceContainer} serviceContainer - Shared SDK service container
    *
-   * @return {Boolean} if User is a part of Campaign or not
+   * @return {boolean} if User is a part of Campaign or not
    */
   isUserPartOfCampaign(context: ContextModel, campaign: CampaignModel, serviceContainer: ServiceContainer): boolean {
     if (!campaign || !context.getId()) {
@@ -85,6 +87,7 @@ export class CampaignDecisionService implements ICampaignDecisionService {
       buildMessage(InfoLogMessagesEnum.USER_PART_OF_CAMPAIGN, {
         userId: bucketingId !== userId ? `${userId} (Seed: ${bucketingId})` : userId,
         notPart: isUserPart ? '' : 'not',
+        ruleType: getRuleTypeLabel(campaign),
         campaignKey:
           campaign.getType() === CampaignTypeEnum.AB
             ? campaign.getKey()
@@ -160,6 +163,7 @@ export class CampaignDecisionService implements ICampaignDecisionService {
     serviceContainer.getLogManager().debug(
       buildMessage(DebugLogMessagesEnum.USER_BUCKET_TO_VARIATION, {
         userId: bucketingId !== userId ? `${userId} (Seed: ${bucketingId})` : userId,
+        ruleType: getRuleTypeLabel(campaign),
         campaignKey: campaign.getKey(),
         percentTraffic,
         bucketValue,
@@ -170,6 +174,14 @@ export class CampaignDecisionService implements ICampaignDecisionService {
     return this.getVariation(campaign.getVariations(), bucketValue);
   }
 
+  /**
+   * Evaluates pre-segmentation rules for a campaign against the user context.
+   *
+   * @param {CampaignModel} campaign - Campaign being evaluated
+   * @param {ContextModel} context - User context for segmentation evaluation
+   * @param {ServiceContainer} serviceContainer - Shared SDK service container
+   * @returns {Promise<boolean>} True if the user passes pre-segmentation, false otherwise
+   */
   async getPreSegmentationDecision(
     campaign: CampaignModel,
     context: ContextModel,
@@ -188,6 +200,7 @@ export class CampaignDecisionService implements ICampaignDecisionService {
       serviceContainer.getLogManager().info(
         buildMessage(InfoLogMessagesEnum.SEGMENTATION_SKIP, {
           userId: context.getId(),
+          ruleType: getRuleTypeLabel(campaign),
           campaignKey:
             campaign.getType() === CampaignTypeEnum.AB
               ? campaign.getKey()
@@ -205,6 +218,7 @@ export class CampaignDecisionService implements ICampaignDecisionService {
         serviceContainer.getLogManager().info(
           buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
             userId: context.getId(),
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey:
               campaign.getType() === CampaignTypeEnum.AB
                 ? campaign.getKey()
@@ -219,6 +233,7 @@ export class CampaignDecisionService implements ICampaignDecisionService {
       serviceContainer.getLogManager().info(
         buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
           userId: context.getId(),
+          ruleType: getRuleTypeLabel(campaign),
           campaignKey:
             campaign.getType() === CampaignTypeEnum.AB
               ? campaign.getKey()

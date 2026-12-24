@@ -19,6 +19,20 @@ import { InfoLogMessagesEnum } from '../enums/log-messages/index.js';
 import { VariationModel } from '../models/campaign/VariationModel.js';
 import { buildMessage } from './LogMessageUtil.js';
 /**
+ * Log label for rule-type messages (rollout / personalize / experiment).
+ * @param {CampaignModel} campaign - Campaign being evaluated
+ * @returns {string} Rule type label used in decision/whitelisting logs
+ */
+export function getRuleTypeLabel(campaign) {
+    if (campaign.getType() === CampaignTypeEnum.ROLLOUT) {
+        return 'rollout';
+    }
+    if (campaign.getType() === CampaignTypeEnum.PERSONALIZE) {
+        return 'personalize';
+    }
+    return 'experiment';
+}
+/**
  * Sets the variation allocation for a given campaign based on its type.
  * If the campaign type is ROLLOUT or PERSONALIZE, it handles the campaign using `_handleRolloutCampaign`.
  * Otherwise, it assigns range values to each variation in the campaign.
@@ -40,6 +54,7 @@ export function setVariationAllocation(campaign, logManager) {
             // Log the range allocation for debugging
             logManager.info(buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
                 variationKey: variation.getKey(),
+                ruleType: getRuleTypeLabel(campaign),
                 campaignKey: campaign.getKey(),
                 variationWeight: variation.getWeight(),
                 startRange: variation.getStartRangeVariation(),
@@ -386,6 +401,7 @@ function _handleRolloutCampaign(campaign, logManager) {
         variation.setEndRange(endRange);
         logManager.info(buildMessage(InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
             variationKey: variation.getKey(),
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getKey(),
             variationWeight: variation.getWeight(),
             startRange: 1,

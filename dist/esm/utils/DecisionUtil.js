@@ -21,11 +21,24 @@ import { DecisionMaker } from '../packages/decision-maker/index.js';
 import { CampaignDecisionService } from '../services/CampaignDecisionService.js';
 import { isObject } from '../utils/DataTypeUtil.js';
 import { Constants } from '../constants/index.js';
-import { assignRangeValues, getBucketingSeed, getGroupDetailsIfCampaignPartOfIt, scaleVariationWeights, } from './CampaignUtil.js';
+import { assignRangeValues, getBucketingSeed, getGroupDetailsIfCampaignPartOfIt, getRuleTypeLabel, scaleVariationWeights, } from './CampaignUtil.js';
 import { buildMessage } from './LogMessageUtil.js';
 import { evaluateGroups } from './MegUtil.js';
 import { getUUID } from './UuidUtil.js';
 import { StorageDecorator } from '../decorators/StorageDecorator.js';
+/**
+ * Checks whitelisting and pre-segmentation conditions for a campaign.
+ *
+ * @param {ServiceContainer} serviceContainer - Shared SDK service container
+ * @param {FeatureModel} feature - Feature model being evaluated
+ * @param {CampaignModel} campaign - Campaign model being evaluated
+ * @param {ContextModel} context - User context
+ * @param {Map<string, any>} evaluatedFeatureMap - Map of already evaluated features
+ * @param {Map<number, any>} megGroupWinnerCampaigns - Map of MEG group winner campaigns
+ * @param {IStorageService} storageService - Storage service instance
+ * @param {any} decision - Decision object populated for integrations
+ * @returns {Promise<[boolean, any]>} Tuple indicating whether pre-segmentation passed and any whitelisted variation
+ */
 export const checkWhitelistingAndPreSeg = async (serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision) => {
     // Third value is segmentPass: true/false from pre-segmentation (or MEG path).
     // GetFlag uses it for QA reason logs without calling validateSegmentation again.
@@ -45,7 +58,7 @@ export const checkWhitelistingAndPreSeg = async (serviceContainer, feature, camp
                 // Log that Forced OUT matched for this user
                 serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.WHITELISTING_FORCED_OFF, {
                     userId: context.getId(),
-                    ruleType: _forceRuleTypeLabel(campaign),
+                    ruleType: getRuleTypeLabel(campaign),
                     campaignKey: _forceCampaignKey(campaign),
                 }));
                 // Third value: campaign pre-seg was not the failure (forced off).
@@ -59,7 +72,7 @@ export const checkWhitelistingAndPreSeg = async (serviceContainer, feature, camp
         else {
             serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.WHITELISTING_SKIP, {
                 userId: context.getId(),
-                ruleType: _forceRuleTypeLabel(campaign),
+                ruleType: getRuleTypeLabel(campaign),
                 campaignKey: _forceCampaignKey(campaign),
                 variation: '',
             }));
@@ -158,6 +171,14 @@ export const checkWhitelistingAndPreSeg = async (serviceContainer, feature, camp
     }
     return [isPreSegmentationPassed, null, isPreSegmentationPassed];
 };
+/**
+ * Evaluates campaign traffic allocation and returns the allotted variation for the user.
+ *
+ * @param {ServiceContainer} serviceContainer - Shared SDK service container
+ * @param {CampaignModel} campaign - Campaign model being evaluated
+ * @param {ContextModel} context - User context
+ * @returns {VariationModel} Allotted variation if the user is bucketed, otherwise null/undefined
+ */
 export const evaluateTrafficAndGetVariation = (serviceContainer, campaign, context) => {
     const variation = new CampaignDecisionService().getVariationAlloted(context, serviceContainer.getSettings().getAccountId(), campaign, serviceContainer);
     const userId = context.getId();
@@ -165,6 +186,7 @@ export const evaluateTrafficAndGetVariation = (serviceContainer, campaign, conte
     const bucketingId = bucketingSeed || userId;
     if (!variation) {
         serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.USER_CAMPAIGN_BUCKET_INFO, {
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey: campaign.getType() === CampaignTypeEnum.AB
                 ? campaign.getKey()
                 : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -174,6 +196,7 @@ export const evaluateTrafficAndGetVariation = (serviceContainer, campaign, conte
         return null;
     }
     serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.USER_CAMPAIGN_BUCKET_INFO, {
+        ruleType: getRuleTypeLabel(campaign),
         campaignKey: campaign.getType() === CampaignTypeEnum.AB
             ? campaign.getKey()
             : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -199,7 +222,7 @@ const _checkCampaignWhitelisting = async (campaign, context, serviceContainer) =
     const variationString = variationName ? `for variation: ${variationName}` : '';
     serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.WHITELISTING_STATUS, {
         userId: context.getId(),
-        ruleType: _forceRuleTypeLabel(campaign),
+        ruleType: getRuleTypeLabel(campaign),
         campaignKey: _forceCampaignKey(campaign),
         status,
         variationString,
@@ -232,7 +255,7 @@ const _evaluateWhitelisting = async (campaign, context, serviceContainer) => {
         if (isObject(variation.getSegments()) && !Object.keys(variation.getSegments()).length) {
             serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.WHITELISTING_SKIP, {
                 userId: context.getId(),
-                ruleType: _forceRuleTypeLabel(campaign),
+                ruleType: getRuleTypeLabel(campaign),
                 campaignKey: _forceCampaignKey(campaign),
                 variation: variation.getKey() ? `for variation: ${variation.getKey()}` : '',
             }));
@@ -262,20 +285,6 @@ const _evaluateWhitelisting = async (campaign, context, serviceContainer) => {
     }
     const whitelistedVariation = new CampaignDecisionService().getVariation(targetedVariations, new DecisionMaker().calculateBucketValue(getBucketingSeed(context.getBucketingSeed() || context.getId(), campaign, null)));
     return _whitelistingResultMap(whitelistedVariation);
-};
-/**
- * Log label for force/whitelist messages (parity with Testing "experiment").
- * @param campaign Campaign being evaluated
- * @returns Rule type label used in WHITELISTING_* messages
- */
-const _forceRuleTypeLabel = (campaign) => {
-    if (campaign.getType() === CampaignTypeEnum.ROLLOUT) {
-        return 'rollout';
-    }
-    if (campaign.getType() === CampaignTypeEnum.PERSONALIZE) {
-        return 'personalize';
-    }
-    return 'experiment';
 };
 /**
  * Campaign key used in force/whitelist log messages.
@@ -448,7 +457,7 @@ const _evaluateVariationWhitelistedSegments = async (campaign, context, serviceC
     if (!isObject(whitelistSegments) || !Object.keys(whitelistSegments).length) {
         serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.WHITELISTING_SKIP, {
             userId: context.getId(),
-            ruleType: _forceRuleTypeLabel(campaign),
+            ruleType: getRuleTypeLabel(campaign),
             campaignKey: _forceCampaignKey(campaign),
             variation: '',
         }));

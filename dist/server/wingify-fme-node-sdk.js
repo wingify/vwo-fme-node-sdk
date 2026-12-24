@@ -1,5 +1,5 @@
 /*!
- * wingify-fme-node-sdk - v1.105.0
+ * wingify-fme-node-sdk - v1.106.0
  * URL - https://github.com/wingify/vwo-fme-node-sdk
  *
  * Copyright 2024-2026 Wingify Software Pvt. Ltd.
@@ -20,7 +20,7 @@
  *  1. murmurhash - ^2.0.1
  *  2. superstruct - ^0.14.x
  *  3. uuid - ^9.0.1
- *  4. wingify-fme-sdk-log-messages - ^2.5.0
+ *  4. wingify-fme-sdk-log-messages - ^2.7.0
  */
 /******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
@@ -32,7 +32,7 @@
 /***/ ((module) => {
 
 module.exports = {
-  version: "1.105.0"
+  version: "1.106.0"
 };
 
 /***/ }),
@@ -3002,7 +3002,7 @@ var FlagApi = /** @class */function () {
    */
   FlagApi.evaluateFlag = function (featureKey, context, serviceContainer, skipStoredDecision) {
     return __awaiter(this, void 0, void 0, function () {
-      var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, lastSectionFailure, winningOutcome, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, _a, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _b, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _c, holdoutPayloads_1, payload, variation, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _d, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations, qualifiedHoldoutNames, holdoutResult, _e, holdoutEvaluations_1, evaluation, holdout, result, _f, _g, _h, holdoutPayloads_2, payload, _j, holdoutEvaluations_2, evaluation, holdout, _k, _l, _m, _o, _p, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _q, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, rolloutSegmentPass, rolloutSegments, rolloutFailReasons, rolloutRuleFailed, passedRolloutCampaign, variation, rolloutSegments, payload, _r, _s, _t, _u, rolloutTrafficFailed, _v, _w, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, sectionCodeForRule, winningStageForRule, _x, experimentRules_1, rule, sectionCode, _y, preSegmentationResult, whitelistedObject, updatedDecision, payload, experimentSegmentPass, experimentSegments, experimentFailReasons, experimentRuleFailed, campaign, variation, experimentSegments, matchedSectionCode, _z, _0, _1, _2, payload, experimentTrafficFailed, _3, _4, payload, variationToReturn, variationModel;
+      var isEnabled, rolloutVariationToReturn, experimentVariationToReturn, shouldCheckForExperimentsRules, lastSectionFailure, winningOutcome, passedRulesInformation, deferredObject, evaluatedFeatureMap, notInHoldoutIds, batchPayload, isSettingsDevModeEnabled, isUserDevModeEnabled, isDevModeForUser, eventDispatchPolicy, isTrackingSuppressed, isImpressionDispatchEnabled, shouldFireImpressionEvents, isTrackingUsageEnabled, isVariationShownFired, feature, decision, debugEventProps, storageService, storedData, _a, storedIsInHoldoutId, storedNotInHoldoutId, applicableHoldouts, _i, applicableHoldouts_1, holdout, _b, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, updatedHoldoutIds, updatedNotInHoldoutIds, _c, holdoutPayloads_1, payload, variation, storedCampaign, variation, updatedNotInHoldoutIds, featureInfo, isRetiredFlag, shouldSendToDacdn, _d, matchedHoldouts, notMatchedHoldouts, holdoutPayloads, holdoutEvaluations, qualifiedHoldoutNames, holdoutResult, _e, holdoutEvaluations_1, evaluation, holdout, result, _f, _g, _h, holdoutPayloads_2, payload, _j, holdoutEvaluations_2, evaluation, holdout, _k, _l, _m, _o, _p, holdoutPayloads_3, payload, rollOutRules, rolloutRulesToEvaluate, _q, rollOutRules_1, rule, evaluateRuleResult, isForceUserApplicable, whitelistedObject, updatedDecision, payload, rolloutSegmentPass, rolloutSegments, rolloutFailReasons, rolloutRuleFailed, passedRolloutCampaign, variation, rolloutSegments, payload, _r, _s, _t, _u, rolloutTrafficFailed, _v, _w, experimentRulesToEvaluate, experimentRules, megGroupWinnerCampaigns, sectionCodeForRule, winningStageForRule, _x, experimentRules_1, rule, sectionCode, _y, preSegmentationResult, whitelistedObject, updatedDecision, payload, experimentSegmentPass, experimentSegments, experimentFailReasons, experimentRuleFailed, campaign, variation, experimentSegments, matchedSectionCode, _z, _0, _1, _2, payload, experimentTrafficFailed, _3, _4, payload, variationToReturn, variationModel;
       var _5, _6, _7, _8, _9, _10;
       var _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25;
       return __generator(this, function (_26) {
@@ -3128,9 +3128,13 @@ var FlagApi = /** @class */function () {
             if (!storedData.experimentKey) return [3 /*break*/, 13];
             variation = (0, CampaignUtil_1.getVariationFromCampaignKey)(serviceContainer.getSettings(), storedData.experimentKey, storedData.experimentVariationId);
             if (!variation) return [3 /*break*/, 13];
+            storedCampaign = serviceContainer.getSettings().getCampaigns().find(function (campaign) {
+              return campaign.getKey() === storedData.experimentKey;
+            });
             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
               variationKey: variation.getKey(),
               userId: context.getId(),
+              ruleType: storedCampaign ? (0, CampaignUtil_1.getRuleTypeLabel)(storedCampaign) : 'experiment',
               experimentType: 'experiment',
               experimentKey: storedData.experimentKey
             }));
@@ -3169,6 +3173,7 @@ var FlagApi = /** @class */function () {
             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.STORED_VARIATION_FOUND, {
               variationKey: variation.getKey(),
               userId: context.getId(),
+              ruleType: 'rollout',
               experimentType: 'rollout',
               experimentKey: storedData.rolloutKey
             }));
@@ -3294,6 +3299,7 @@ var FlagApi = /** @class */function () {
               })
             }, storageService, serviceContainer);
             decision['isEnabled'] = false;
+            _sanitizeDecisionForIntegrations(decision, context);
             serviceContainer.getHooksService().set(decision);
             serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
             if (!shouldFireImpressionEvents) return [3 /*break*/, 26];
@@ -3817,6 +3823,7 @@ var FlagApi = /** @class */function () {
               }, storageService, serviceContainer);
             }
             // call integration callback, if defined
+            _sanitizeDecisionForIntegrations(decision, context);
             serviceContainer.getHooksService().set(decision);
             serviceContainer.getHooksService().execute(serviceContainer.getHooksService().get());
             // send debug event, if debugger is enabled
@@ -3900,6 +3907,27 @@ var FlagApi = /** @class */function () {
 }();
 exports.FlagApi = FlagApi;
 // Not PRIVATE methods but helper methods. If need be, move them to some util file to be reused by other API(s)
+/**
+ * Shape the integrations callback payload only:
+ * root-level uuidID (hashed), plain _vwoUserId in variationTargetingVariables,
+ * and drop internal _wingifyUserId. Force-list matching on context is left unchanged.
+ *
+ * @param {Record<string, any>} decision - Integrations decision object to sanitize.
+ * @param {ContextModel} context - User context containing user ID and hashed UUID.
+ * @returns {void}
+ */
+function _sanitizeDecisionForIntegrations(decision, context) {
+  decision.uuidID = context.getUuid();
+  var targeting = decision === null || decision === void 0 ? void 0 : decision.variationTargetingVariables;
+  if (!(0, DataTypeUtil_1.isObject)(targeting)) {
+    return;
+  }
+  var rest = __assign({}, targeting);
+  delete rest._wingifyUserId;
+  decision.variationTargetingVariables = __assign(__assign({}, rest), {
+    _vwoUserId: context.getId()
+  });
+}
 /** Save getFlag outcome to client storage. No-op in QA mode or for QA-forced flags. */
 function persistGetFlagDecision(featureKey, data, storageService, serviceContainer) {
   if (serviceContainer.isQaMode()) {
@@ -13643,6 +13671,7 @@ var decision_maker_1 = __webpack_require__(/*! ../packages/decision-maker */ "./
 var constants_1 = __webpack_require__(/*! ../constants */ "./dist/server-unpacked/constants/index.js");
 var CampaignTypeEnum_1 = __webpack_require__(/*! ../enums/CampaignTypeEnum */ "./dist/server-unpacked/enums/CampaignTypeEnum.js");
 var log_messages_1 = __webpack_require__(/*! ../enums/log-messages */ "./dist/server-unpacked/enums/log-messages/index.js");
+var CampaignUtil_1 = __webpack_require__(/*! ../utils/CampaignUtil */ "./dist/server-unpacked/utils/CampaignUtil.js");
 var DataTypeUtil_1 = __webpack_require__(/*! ../utils/DataTypeUtil */ "./dist/server-unpacked/utils/DataTypeUtil.js");
 var LogMessageUtil_1 = __webpack_require__(/*! ../utils/LogMessageUtil */ "./dist/server-unpacked/utils/LogMessageUtil.js");
 var CampaignDecisionService = /** @class */function () {
@@ -13650,10 +13679,11 @@ var CampaignDecisionService = /** @class */function () {
   /**
    * Calculate if this user should become part of the campaign or not
    *
-   * @param {String} userId the unique ID assigned to a user
-   * @param {Object} campaign fot getting the value of traffic allotted to the campaign
+   * @param {ContextModel} context - User context containing the unique user ID and bucketing seed
+   * @param {CampaignModel} campaign - Campaign for getting the value of traffic allotted to the campaign
+   * @param {ServiceContainer} serviceContainer - Shared SDK service container
    *
-   * @return {Boolean} if User is a part of Campaign or not
+   * @return {boolean} if User is a part of Campaign or not
    */
   CampaignDecisionService.prototype.isUserPartOfCampaign = function (context, campaign, serviceContainer) {
     if (!campaign || !context.getId()) {
@@ -13677,6 +13707,7 @@ var CampaignDecisionService = /** @class */function () {
     serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_PART_OF_CAMPAIGN, {
       userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
       notPart: isUserPart ? '' : 'not',
+      ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
       campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB ? campaign.getKey() : campaign.getName() + '_' + campaign.getRuleKey()
     }));
     return isUserPart;
@@ -13732,6 +13763,7 @@ var CampaignDecisionService = /** @class */function () {
     var bucketValue = new decision_maker_1.DecisionMaker().generateBucketValue(hashValue, constants_1.Constants.MAX_TRAFFIC_VALUE, multiplier);
     serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USER_BUCKET_TO_VARIATION, {
       userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
+      ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
       campaignKey: campaign.getKey(),
       percentTraffic: percentTraffic,
       bucketValue: bucketValue,
@@ -13739,6 +13771,14 @@ var CampaignDecisionService = /** @class */function () {
     }));
     return this.getVariation(campaign.getVariations(), bucketValue);
   };
+  /**
+   * Evaluates pre-segmentation rules for a campaign against the user context.
+   *
+   * @param {CampaignModel} campaign - Campaign being evaluated
+   * @param {ContextModel} context - User context for segmentation evaluation
+   * @param {ServiceContainer} serviceContainer - Shared SDK service container
+   * @returns {Promise<boolean>} True if the user passes pre-segmentation, false otherwise
+   */
   CampaignDecisionService.prototype.getPreSegmentationDecision = function (campaign, context, serviceContainer) {
     return __awaiter(this, void 0, void 0, function () {
       var campaignType, segments, preSegmentationResult;
@@ -13755,6 +13795,7 @@ var CampaignDecisionService = /** @class */function () {
             if (!((0, DataTypeUtil_1.isObject)(segments) && !Object.keys(segments).length)) return [3 /*break*/, 1];
             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_SKIP, {
               userId: context.getId(),
+              ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
               campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB ? campaign.getKey() : campaign.getName() + '_' + campaign.getRuleKey()
             }));
             return [2 /*return*/, true];
@@ -13765,6 +13806,7 @@ var CampaignDecisionService = /** @class */function () {
             if (!preSegmentationResult) {
               serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_STATUS, {
                 userId: context.getId(),
+                ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                 campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB ? campaign.getKey() : campaign.getName() + '_' + campaign.getRuleKey(),
                 status: 'failed'
               }));
@@ -13772,6 +13814,7 @@ var CampaignDecisionService = /** @class */function () {
             }
             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_STATUS, {
               userId: context.getId(),
+              ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
               campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB ? campaign.getKey() : campaign.getName() + '_' + campaign.getRuleKey(),
               status: 'passed'
             }));
@@ -16621,6 +16664,7 @@ function reloadHostPage() {
 Object.defineProperty(exports, "__esModule", ({
   value: true
 }));
+exports.getRuleTypeLabel = getRuleTypeLabel;
 exports.setVariationAllocation = setVariationAllocation;
 exports.assignRangeValues = assignRangeValues;
 exports.scaleVariationWeights = scaleVariationWeights;
@@ -16658,6 +16702,20 @@ var log_messages_1 = __webpack_require__(/*! ../enums/log-messages */ "./dist/se
 var VariationModel_1 = __webpack_require__(/*! ../models/campaign/VariationModel */ "./dist/server-unpacked/models/campaign/VariationModel.js");
 var LogMessageUtil_1 = __webpack_require__(/*! ./LogMessageUtil */ "./dist/server-unpacked/utils/LogMessageUtil.js");
 /**
+ * Log label for rule-type messages (rollout / personalize / experiment).
+ * @param {CampaignModel} campaign - Campaign being evaluated
+ * @returns {string} Rule type label used in decision/whitelisting logs
+ */
+function getRuleTypeLabel(campaign) {
+  if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT) {
+    return 'rollout';
+  }
+  if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
+    return 'personalize';
+  }
+  return 'experiment';
+}
+/**
  * Sets the variation allocation for a given campaign based on its type.
  * If the campaign type is ROLLOUT or PERSONALIZE, it handles the campaign using `_handleRolloutCampaign`.
  * Otherwise, it assigns range values to each variation in the campaign.
@@ -16678,6 +16736,7 @@ function setVariationAllocation(campaign, logManager) {
       // Log the range allocation for debugging
       logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
         variationKey: variation.getKey(),
+        ruleType: getRuleTypeLabel(campaign),
         campaignKey: campaign.getKey(),
         variationWeight: variation.getWeight(),
         startRange: variation.getStartRangeVariation(),
@@ -17038,6 +17097,7 @@ function _handleRolloutCampaign(campaign, logManager) {
     variation.setEndRange(endRange);
     logManager.info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.VARIATION_RANGE_ALLOCATION, {
       variationKey: variation.getKey(),
+      ruleType: getRuleTypeLabel(campaign),
       campaignKey: campaign.getKey(),
       variationWeight: variation.getWeight(),
       startRange: 1,
@@ -17801,6 +17861,19 @@ var LogMessageUtil_1 = __webpack_require__(/*! ./LogMessageUtil */ "./dist/serve
 var MegUtil_1 = __webpack_require__(/*! ./MegUtil */ "./dist/server-unpacked/utils/MegUtil.js");
 var UuidUtil_1 = __webpack_require__(/*! ./UuidUtil */ "./dist/server-unpacked/utils/UuidUtil.js");
 var StorageDecorator_1 = __webpack_require__(/*! ../decorators/StorageDecorator */ "./dist/server-unpacked/decorators/StorageDecorator.js");
+/**
+ * Checks whitelisting and pre-segmentation conditions for a campaign.
+ *
+ * @param {ServiceContainer} serviceContainer - Shared SDK service container
+ * @param {FeatureModel} feature - Feature model being evaluated
+ * @param {CampaignModel} campaign - Campaign model being evaluated
+ * @param {ContextModel} context - User context
+ * @param {Map<string, any>} evaluatedFeatureMap - Map of already evaluated features
+ * @param {Map<number, any>} megGroupWinnerCampaigns - Map of MEG group winner campaigns
+ * @param {IStorageService} storageService - Storage service instance
+ * @param {any} decision - Decision object populated for integrations
+ * @returns {Promise<[boolean, any]>} Tuple indicating whether pre-segmentation passed and any whitelisted variation
+ */
 var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, context, evaluatedFeatureMap, megGroupWinnerCampaigns, storageService, decision) {
   return __awaiter(void 0, void 0, void 0, function () {
     var vwoUserId, campaignId, _a, whitelistedVariation, groupId, groupWinnerCampaignId, storedData, isPreSegmentationPassed, winnerCampaign;
@@ -17831,7 +17904,7 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
             // Log that Forced OUT matched for this user
             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_FORCED_OFF, {
               userId: context.getId(),
-              ruleType: _forceRuleTypeLabel(campaign),
+              ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
               campaignKey: _forceCampaignKey(campaign)
             }));
             // Third value: campaign pre-seg was not the failure (forced off).
@@ -17847,7 +17920,7 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
         case 4:
           serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_SKIP, {
             userId: context.getId(),
-            ruleType: _forceRuleTypeLabel(campaign),
+            ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: _forceCampaignKey(campaign),
             variation: ''
           }));
@@ -17946,6 +18019,14 @@ var checkWhitelistingAndPreSeg = function (serviceContainer, feature, campaign, 
   });
 };
 exports.checkWhitelistingAndPreSeg = checkWhitelistingAndPreSeg;
+/**
+ * Evaluates campaign traffic allocation and returns the allotted variation for the user.
+ *
+ * @param {ServiceContainer} serviceContainer - Shared SDK service container
+ * @param {CampaignModel} campaign - Campaign model being evaluated
+ * @param {ContextModel} context - User context
+ * @returns {VariationModel} Allotted variation if the user is bucketed, otherwise null/undefined
+ */
 var evaluateTrafficAndGetVariation = function (serviceContainer, campaign, context) {
   var variation = new CampaignDecisionService_1.CampaignDecisionService().getVariationAlloted(context, serviceContainer.getSettings().getAccountId(), campaign, serviceContainer);
   var userId = context.getId();
@@ -17953,6 +18034,7 @@ var evaluateTrafficAndGetVariation = function (serviceContainer, campaign, conte
   var bucketingId = bucketingSeed || userId;
   if (!variation) {
     serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_CAMPAIGN_BUCKET_INFO, {
+      ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
       campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB ? campaign.getKey() : campaign.getName() + '_' + campaign.getRuleKey(),
       userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
       status: 'did not get any variation'
@@ -17960,6 +18042,7 @@ var evaluateTrafficAndGetVariation = function (serviceContainer, campaign, conte
     return null;
   }
   serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_CAMPAIGN_BUCKET_INFO, {
+    ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
     campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB ? campaign.getKey() : campaign.getName() + '_' + campaign.getRuleKey(),
     userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
     status: "got variation:".concat(variation.getKey())
@@ -17991,7 +18074,7 @@ var _checkCampaignWhitelisting = function (campaign, context, serviceContainer) 
           variationString = variationName ? "for variation: ".concat(variationName) : '';
           serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_STATUS, {
             userId: context.getId(),
-            ruleType: _forceRuleTypeLabel(campaign),
+            ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: _forceCampaignKey(campaign),
             status: status,
             variationString: variationString
@@ -18036,7 +18119,7 @@ var _evaluateWhitelisting = function (campaign, context, serviceContainer) {
                     if ((0, DataTypeUtil_1.isObject)(variation.getSegments()) && !Object.keys(variation.getSegments()).length) {
                       serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_SKIP, {
                         userId: context.getId(),
-                        ruleType: _forceRuleTypeLabel(campaign),
+                        ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                         campaignKey: _forceCampaignKey(campaign),
                         variation: variation.getKey() ? "for variation: ".concat(variation.getKey()) : ''
                       }));
@@ -18089,20 +18172,6 @@ var _evaluateWhitelisting = function (campaign, context, serviceContainer) {
       }
     });
   });
-};
-/**
- * Log label for force/whitelist messages (parity with Testing "experiment").
- * @param campaign Campaign being evaluated
- * @returns Rule type label used in WHITELISTING_* messages
- */
-var _forceRuleTypeLabel = function (campaign) {
-  if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.ROLLOUT) {
-    return 'rollout';
-  }
-  if (campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.PERSONALIZE) {
-    return 'personalize';
-  }
-  return 'experiment';
 };
 /**
  * Campaign key used in force/whitelist log messages.
@@ -18300,7 +18369,7 @@ var _evaluateVariationWhitelistedSegments = function (campaign, context, service
           if (!(0, DataTypeUtil_1.isObject)(whitelistSegments) || !Object.keys(whitelistSegments).length) {
             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.WHITELISTING_SKIP, {
               userId: context.getId(),
-              ruleType: _forceRuleTypeLabel(campaign),
+              ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
               campaignKey: _forceCampaignKey(campaign),
               variation: ''
             }));

@@ -56,6 +56,7 @@ var decision_maker_1 = require("../packages/decision-maker");
 var constants_1 = require("../constants");
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
 var log_messages_1 = require("../enums/log-messages");
+var CampaignUtil_1 = require("../utils/CampaignUtil");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var LogMessageUtil_1 = require("../utils/LogMessageUtil");
 var CampaignDecisionService = /** @class */ (function () {
@@ -64,10 +65,11 @@ var CampaignDecisionService = /** @class */ (function () {
     /**
      * Calculate if this user should become part of the campaign or not
      *
-     * @param {String} userId the unique ID assigned to a user
-     * @param {Object} campaign fot getting the value of traffic allotted to the campaign
+     * @param {ContextModel} context - User context containing the unique user ID and bucketing seed
+     * @param {CampaignModel} campaign - Campaign for getting the value of traffic allotted to the campaign
+     * @param {ServiceContainer} serviceContainer - Shared SDK service container
      *
-     * @return {Boolean} if User is a part of Campaign or not
+     * @return {boolean} if User is a part of Campaign or not
      */
     CampaignDecisionService.prototype.isUserPartOfCampaign = function (context, campaign, serviceContainer) {
         if (!campaign || !context.getId()) {
@@ -91,6 +93,7 @@ var CampaignDecisionService = /** @class */ (function () {
         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.USER_PART_OF_CAMPAIGN, {
             userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
             notPart: isUserPart ? '' : 'not',
+            ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                 ? campaign.getKey()
                 : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -148,6 +151,7 @@ var CampaignDecisionService = /** @class */ (function () {
         var bucketValue = new decision_maker_1.DecisionMaker().generateBucketValue(hashValue, constants_1.Constants.MAX_TRAFFIC_VALUE, multiplier);
         serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.USER_BUCKET_TO_VARIATION, {
             userId: bucketingId !== userId ? "".concat(userId, " (Seed: ").concat(bucketingId, ")") : userId,
+            ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
             campaignKey: campaign.getKey(),
             percentTraffic: percentTraffic,
             bucketValue: bucketValue,
@@ -155,6 +159,14 @@ var CampaignDecisionService = /** @class */ (function () {
         }));
         return this.getVariation(campaign.getVariations(), bucketValue);
     };
+    /**
+     * Evaluates pre-segmentation rules for a campaign against the user context.
+     *
+     * @param {CampaignModel} campaign - Campaign being evaluated
+     * @param {ContextModel} context - User context for segmentation evaluation
+     * @param {ServiceContainer} serviceContainer - Shared SDK service container
+     * @returns {Promise<boolean>} True if the user passes pre-segmentation, false otherwise
+     */
     CampaignDecisionService.prototype.getPreSegmentationDecision = function (campaign, context, serviceContainer) {
         return __awaiter(this, void 0, void 0, function () {
             var campaignType, segments, preSegmentationResult;
@@ -172,6 +184,7 @@ var CampaignDecisionService = /** @class */ (function () {
                         if (!((0, DataTypeUtil_1.isObject)(segments) && !Object.keys(segments).length)) return [3 /*break*/, 1];
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_SKIP, {
                             userId: context.getId(),
+                            ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                                 ? campaign.getKey()
                                 : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -185,6 +198,7 @@ var CampaignDecisionService = /** @class */ (function () {
                         if (!preSegmentationResult) {
                             serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_STATUS, {
                                 userId: context.getId(),
+                                ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                                 campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                                     ? campaign.getKey()
                                     : campaign.getName() + '_' + campaign.getRuleKey(),
@@ -194,6 +208,7 @@ var CampaignDecisionService = /** @class */ (function () {
                         }
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.SEGMENTATION_STATUS, {
                             userId: context.getId(),
+                            ruleType: (0, CampaignUtil_1.getRuleTypeLabel)(campaign),
                             campaignKey: campaign.getType() === CampaignTypeEnum_1.CampaignTypeEnum.AB
                                 ? campaign.getKey()
                                 : campaign.getName() + '_' + campaign.getRuleKey(),

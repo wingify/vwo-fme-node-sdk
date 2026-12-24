@@ -3,6 +3,12 @@ import { VariationModel } from '../models/campaign/VariationModel';
 import { SettingsModel } from '../models/settings/SettingsModel';
 import { LogManager } from '../packages/logger';
 /**
+ * Log label for rule-type messages (rollout / personalize / experiment).
+ * @param {CampaignModel} campaign - Campaign being evaluated
+ * @returns {string} Rule type label used in decision/whitelisting logs
+ */
+export declare function getRuleTypeLabel(campaign: CampaignModel): string;
+/**
  * Sets the variation allocation for a given campaign based on its type.
  * If the campaign type is ROLLOUT or PERSONALIZE, it handles the campaign using `_handleRolloutCampaign`.
  * Otherwise, it assigns range values to each variation in the campaign.

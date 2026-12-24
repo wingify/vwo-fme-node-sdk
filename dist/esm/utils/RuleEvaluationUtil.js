@@ -1,3 +1,4 @@
+import { attachCustomAttributesForPostSegmentation } from '../models/user/ContextModel.js';
 import { isObject } from './DataTypeUtil.js';
 import { checkWhitelistingAndPreSeg } from './DecisionUtil.js';
 import { getTrackUserPayloadData } from './NetworkUtil.js';
@@ -31,6 +32,7 @@ export const evaluateRule = async (serviceContainer, feature, campaign, context,
             experimentKey: campaign.getKey(),
             experimentVariationId: whitelistedObject.variationId,
         });
+        attachCustomAttributesForPostSegmentation(context);
         // Send an impression for the variation shown
         payload = getTrackUserPayloadData(serviceContainer, EventEnum.VARIATION_SHOWN, campaign.getId(), whitelistedObject.variation.id, context);
     }

@@ -79,6 +79,7 @@ var log_messages_1 = require("../enums/log-messages");
 var CampaignModel_1 = require("../models/campaign/CampaignModel");
 var VariableModel_1 = require("../models/campaign/VariableModel");
 var VariationModel_1 = require("../models/campaign/VariationModel");
+var ContextModel_1 = require("../models/user/ContextModel");
 var logger_1 = require("../packages/logger");
 var StorageService_1 = require("../services/StorageService");
 var CampaignUtil_1 = require("../utils/CampaignUtil");
@@ -1095,6 +1096,7 @@ var FlagApi = /** @class */ (function () {
                             }));
                         }
                         if (!shouldFireImpressionEvents) return [3 /*break*/, 88];
+                        (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                         payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, (_23 = feature.getImpactCampaign()) === null || _23 === void 0 ? void 0 : _23.getCampaignId(), isEnabled ? 2 : 1, context);
                         if (payload && isImpressionDispatchEnabled) {
                             isVariationShownFired = true;
@@ -1278,6 +1280,7 @@ function collectStoredDecisionImpressions(serviceContainer, feature, context, st
         return;
     }
     var settings = serviceContainer.getSettings();
+    (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
     // Rebuild only holdouts already decided for this user. Holdouts added after the decision
     // was stored are collected by the existing holdout evaluation above.
     var storedInHoldoutIds = (_b = (_a = storedData.isInHoldoutId) !== null && _a !== void 0 ? _a : storedData.holdoutGroupId) !== null && _b !== void 0 ? _b : [];

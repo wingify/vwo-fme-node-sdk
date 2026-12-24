@@ -100,7 +100,7 @@ export function getQueryParams(queryParams) {
  */
 export function addIsGatewayServiceRequiredFlag(settings) {
     const keywordPattern = /\b(country|region|city|os|device_type|browser_string|ua|browser_version|os_version)\b/g;
-    const inlistPattern = /"custom_variable"\s*:\s*{[^}]*inlist\([^)]*\)/g;
+    const inlistPattern = /"(?:custom_variable|custom_attribute)"\s*:\s*{[^}]*inlist\([^)]*\)/g;
     // for FEATURE
     for (const feature of settings.getFeatures()) {
         const rules = feature.getRulesLinkedCampaign();

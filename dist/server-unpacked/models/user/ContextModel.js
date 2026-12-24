@@ -10,8 +10,18 @@ var __assign = (this && this.__assign) || function () {
     };
     return __assign.apply(this, arguments);
 };
+var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ContextModel = void 0;
+exports.attachCustomAttributesForPostSegmentation = attachCustomAttributesForPostSegmentation;
 var ContextWingifyModel_1 = require("./ContextWingifyModel");
 var UuidUtil_1 = require("../../utils/UuidUtil");
 var FunctionUtil_1 = require("../../utils/FunctionUtil");
@@ -30,6 +40,9 @@ var ContextModel = /** @class */ (function () {
         }
         if (context === null || context === void 0 ? void 0 : context.customVariables) {
             this.customVariables = context.customVariables;
+        }
+        if (context === null || context === void 0 ? void 0 : context.customAttributes) {
+            this.customAttributes = context.customAttributes;
         }
         if (context === null || context === void 0 ? void 0 : context.variationTargetingVariables) {
             this.variationTargetingVariables = context.variationTargetingVariables;
@@ -81,6 +94,12 @@ var ContextModel = /** @class */ (function () {
     ContextModel.prototype.setCustomVariables = function (customVariables) {
         this.customVariables = customVariables;
     };
+    ContextModel.prototype.getCustomAttributes = function () {
+        return this.customAttributes;
+    };
+    ContextModel.prototype.setCustomAttributes = function (customAttributes) {
+        this.customAttributes = customAttributes;
+    };
     ContextModel.prototype.getVariationTargetingVariables = function () {
         return this.variationTargetingVariables;
     };
@@ -130,4 +149,23 @@ var ContextModel = /** @class */ (function () {
     return ContextModel;
 }());
 exports.ContextModel = ContextModel;
+/**
+ * Add every custom attribute key to the context's post-segmentation variables.
+ * @param context ContextModel containing the user context
+ * returns nothing
+ */
+function attachCustomAttributesForPostSegmentation(context) {
+    var customAttributes = context.getCustomAttributes() || {};
+    if (!Object.keys(customAttributes).length) {
+        return;
+    }
+    var existing = __spreadArray([], (context.getPostSegmentationVariables() || []), true);
+    for (var _i = 0, _a = Object.keys(customAttributes); _i < _a.length; _i++) {
+        var key = _a[_i];
+        if (!existing.includes(key)) {
+            existing.push(key);
+        }
+    }
+    context.setPostSegmentationVariables(existing);
+}
 //# sourceMappingURL=ContextModel.js.map

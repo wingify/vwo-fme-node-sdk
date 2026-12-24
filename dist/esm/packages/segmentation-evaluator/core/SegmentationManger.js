@@ -84,13 +84,16 @@ export class SegmentationManager {
      * @param {any} context - Optional context.
      * @returns {Promise<boolean>} True if segmentation is valid, otherwise false.
      */
-    async validateSegmentation(dsl, properties) {
+    async validateSegmentation(dsl, properties, context) {
+        if (context) {
+            this.evaluator.context = context;
+        }
         // If the DSL contains any campaignVariation node but no webTestingCampaigns was provided, fail immediately.
         // This covers NOT/OR/AND wrappers too — there is no web testing data to evaluate against.
         if (this.hasCampaignVariationNode(dsl) && !this.evaluator.context?.getPlatformVariables()?.webTestingCampaigns) {
             return false;
         }
-        return await this.evaluator.isSegmentationValid(dsl, properties);
+        return await this.evaluator.isSegmentationValid(dsl, properties, context ? context.getCustomAttributes() || {} : undefined, context);
     }
     /**
      * Recursively checks if any node in the DSL tree is a campaignVariation operand.

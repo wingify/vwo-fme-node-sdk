@@ -18,6 +18,7 @@ export declare enum SegmentOperatorValueEnum {
   NOT = 'not',
   OR = 'or',
   CUSTOM_VARIABLE = 'custom_variable',
+  CUSTOM_ATTRIBUTE = 'custom_attribute',
   USER = 'user',
   COUNTRY = 'country',
   REGION = 'region',

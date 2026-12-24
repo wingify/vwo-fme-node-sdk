@@ -15,13 +15,7 @@
  */
 import { SdkStatusCodeEnum } from '../enums/SdkStatusCodeEnum';
 /** Callback from init() options. It receives init and shutdown lifecycle updates. */
-export type SdkStatusCallback = (status: SdkStatus) => void;
-/** Status name, for example SDK_INITIALIZED. getStatus() returns this. */
-export declare class SdkStatus {
-  private readonly status;
-  constructor(status: string);
-  getStatus(): string;
-}
+export type SdkStatusCallback = (status: SdkStatusCodeEnum) => void;
 /**
  * Call onStatus with this status.
  * Do nothing if there is no callback, or if this status is unknown.

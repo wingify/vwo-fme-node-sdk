@@ -30,7 +30,7 @@ import { ServiceContainerRegistry } from './services/ServiceContainerRegistry.js
 import { sendPanicCollectHeartbeatRequest } from './utils/NetworkUtil.js';
 import { EventEnum } from './enums/EventEnum.js';
 import { SettingsControlApplyMode } from './services/PanicModeForcedRefreshControlService.js';
-import { SdkStatus, notifySdkStatus } from './models/SdkStatus.js';
+import { notifySdkStatus } from './models/SdkStatus.js';
 import { SdkStatusCodeEnum } from './enums/SdkStatusCodeEnum.js';
 export class WingifyClient {
     /**
@@ -1045,7 +1045,7 @@ export class WingifyClient {
         this.serviceContainer
             ?.getLogManager()
             ?.debug(buildMessage(DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum.GET_STATUS }));
-        return new SdkStatus(this.lifecycleStatus);
+        return this.lifecycleStatus;
     }
     /** Drops queued events and cancels the batch timer so a failed init does not keep flushing. */
     stopBatchingAfterInitFailure() {

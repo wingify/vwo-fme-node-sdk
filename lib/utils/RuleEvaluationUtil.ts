@@ -15,7 +15,7 @@
  */
 import { CampaignModel } from '../models/campaign/CampaignModel';
 import { FeatureModel } from '../models/campaign/FeatureModel';
-import { ContextModel } from '../models/user/ContextModel';
+import { attachCustomAttributesForPostSegmentation, ContextModel } from '../models/user/ContextModel';
 import { IStorageService } from '../services/StorageService';
 import { isObject } from './DataTypeUtil';
 import { checkWhitelistingAndPreSeg } from './DecisionUtil';
@@ -71,6 +71,8 @@ export const evaluateRule = async (
       experimentKey: campaign.getKey(),
       experimentVariationId: whitelistedObject.variationId,
     });
+
+    attachCustomAttributesForPostSegmentation(context);
 
     // Send an impression for the variation shown
     payload = getTrackUserPayloadData(

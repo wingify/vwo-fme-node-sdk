@@ -56,6 +56,7 @@ var decision_maker_1 = require("../packages/decision-maker");
 var constants_1 = require("../constants");
 var CampaignTypeEnum_1 = require("../enums/CampaignTypeEnum");
 var log_messages_1 = require("../enums/log-messages");
+var ContextModel_1 = require("../models/user/ContextModel");
 var CampaignUtil_1 = require("../utils/CampaignUtil");
 var DataTypeUtil_1 = require("../utils/DataTypeUtil");
 var LogMessageUtil_1 = require("../utils/LogMessageUtil");
@@ -189,10 +190,11 @@ var CampaignDecisionService = /** @class */ (function () {
                                 ? campaign.getKey()
                                 : campaign.getName() + '_' + campaign.getRuleKey(),
                         }));
+                        (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                         return [2 /*return*/, true];
                     case 1: return [4 /*yield*/, serviceContainer
                             .getSegmentationManager()
-                            .validateSegmentation(segments, context.getCustomVariables())];
+                            .validateSegmentation(segments, context.getCustomVariables(), context)];
                     case 2:
                         preSegmentationResult = _a.sent();
                         if (!preSegmentationResult) {
@@ -214,6 +216,7 @@ var CampaignDecisionService = /** @class */ (function () {
                                 : campaign.getName() + '_' + campaign.getRuleKey(),
                             status: 'passed',
                         }));
+                        (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                         return [2 /*return*/, true];
                 }
             });

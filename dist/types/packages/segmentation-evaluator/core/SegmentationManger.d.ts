@@ -39,7 +39,11 @@ export declare class SegmentationManager {
    * @param {any} context - Optional context.
    * @returns {Promise<boolean>} True if segmentation is valid, otherwise false.
    */
-  validateSegmentation(dsl: Record<string, dynamic>, properties: Record<any, dynamic>): Promise<boolean>;
+  validateSegmentation(
+    dsl: Record<string, dynamic>,
+    properties: Record<any, dynamic>,
+    context?: ContextModel,
+  ): Promise<boolean>;
   /**
    * Recursively checks if any node in the DSL tree is a campaignVariation operand.
    * @param {Record<string, dynamic>} dsl - The segmentation DSL to check.

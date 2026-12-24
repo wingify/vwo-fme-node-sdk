@@ -30,11 +30,14 @@ export class SegmentEvaluator {
     }
     /**
      * Validates if the segmentation defined in the DSL is applicable based on the provided properties.
+     * Custom attributes come from the caller when passed. When omitted, the context stored by setContextualData is used.
      * @param dsl The domain-specific language defining the segmentation rules.
      * @param properties The properties against which the DSL rules are evaluated.
+     * @param customAttributes Custom attributes for this evaluation. Undefined uses the stored context.
+     * @param evaluationContext User context for this evaluation. Undefined uses the stored context.
      * @returns A Promise resolving to a boolean indicating if the segmentation is valid.
      */
-    async isSegmentationValid(dsl, properties) {
+    async isSegmentationValid(dsl, properties, customAttributes, evaluationContext) {
         // Bare survey leaves are not SegmentOperatorValueEnum values — route them before the switch.
         const surveyOperand = SurveySegmentDslAdapter.normalizeToSurveyOperand(dsl);
         if (surveyOperand) {
@@ -43,14 +46,17 @@ export class SegmentEvaluator {
         const { key, value } = getKeyValue(dsl);
         const operator = key;
         const subDsl = value;
+        const storedAttributes = this.context?.getCustomAttributes() || {};
+        const attributes = customAttributes !== undefined ? customAttributes : storedAttributes;
+        const activeContext = evaluationContext ?? this.context;
         // Evaluate based on the type of segmentation operator
         switch (operator) {
             case SegmentOperatorValueEnum.NOT:
-                return !(await this.isSegmentationValid(subDsl, properties));
+                return !(await this.isSegmentationValid(subDsl, properties, attributes, activeContext));
             case SegmentOperatorValueEnum.AND:
-                return await this.every(subDsl, properties);
+                return await this.every(subDsl, properties, attributes, activeContext);
             case SegmentOperatorValueEnum.OR:
-                return await this.some(subDsl, properties);
+                return await this.some(subDsl, properties, attributes, activeContext);
             case SegmentOperatorValueEnum.CUSTOM_VARIABLE: {
                 const customVariableSurveyResult = this.evaluateSurveyOperand(subDsl);
                 if (customVariableSurveyResult !== null) {
@@ -58,6 +64,8 @@ export class SegmentEvaluator {
                 }
                 return await this.segmentOperandEvaluator.evaluateCustomVariableDSL(subDsl, properties, this.context);
             }
+            case SegmentOperatorValueEnum.CUSTOM_ATTRIBUTE:
+                return await this.segmentOperandEvaluator.evaluateCustomVariableDSL(subDsl, attributes, activeContext);
             case SegmentOperatorValueEnum.USER:
                 return this.segmentOperandEvaluator.evaluateUserDSL(subDsl, properties);
             case SegmentOperatorValueEnum.UA:
@@ -80,7 +88,7 @@ export class SegmentEvaluator {
      * @param customVariables Custom variables provided for evaluation.
      * @returns A Promise resolving to a boolean indicating if any of the nodes are valid.
      */
-    async some(dslNodes, customVariables) {
+    async some(dslNodes, customVariables, customAttributes, evaluationContext) {
         const uaParserMap = {};
         let keyCount = 0; // Initialize count of keys encountered
         let isUaParser = false;
@@ -144,7 +152,7 @@ export class SegmentEvaluator {
                 }
             }
             // Recursively check each DSL node
-            if (await this.isSegmentationValid(dsl, customVariables)) {
+            if (await this.isSegmentationValid(dsl, customVariables, customAttributes, evaluationContext)) {
                 return true;
             }
         }
@@ -156,7 +164,7 @@ export class SegmentEvaluator {
      * @param customVariables Custom variables provided for evaluation.
      * @returns A Promise resolving to a boolean indicating if all nodes are valid.
      */
-    async every(dslNodes, customVariables) {
+    async every(dslNodes, customVariables, customAttributes, evaluationContext) {
         const locationMap = {};
         for (const dsl of dslNodes) {
             // Check if the DSL node contains location-related keys
@@ -171,7 +179,7 @@ export class SegmentEvaluator {
                 }
                 continue;
             }
-            const res = await this.isSegmentationValid(dsl, customVariables);
+            const res = await this.isSegmentationValid(dsl, customVariables, customAttributes, evaluationContext);
             if (!res) {
                 return false;
             }

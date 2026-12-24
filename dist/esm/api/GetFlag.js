@@ -20,6 +20,7 @@ import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages
 import { CampaignModel } from '../models/campaign/CampaignModel.js';
 import { VariableModel } from '../models/campaign/VariableModel.js';
 import { VariationModel } from '../models/campaign/VariationModel.js';
+import { attachCustomAttributesForPostSegmentation } from '../models/user/ContextModel.js';
 import { LogLevelEnum } from '../packages/logger/index.js';
 import { StorageService } from '../services/StorageService.js';
 import { getCampaignKeyFromCampaignId, getRuleTypeLabel, getVariationFromCampaignKey, isFeatureIdPresentInSettings, } from '../utils/CampaignUtil.js';
@@ -946,6 +947,7 @@ export class FlagApi {
                 }));
             }
             if (shouldFireImpressionEvents) {
+                attachCustomAttributesForPostSegmentation(context);
                 const payload = getTrackUserPayloadData(serviceContainer, EventEnum.VARIATION_SHOWN, feature.getImpactCampaign()?.getCampaignId(), isEnabled ? 2 : 1, context);
                 if (payload && isImpressionDispatchEnabled) {
                     isVariationShownFired = true;
@@ -1135,6 +1137,7 @@ function collectStoredDecisionImpressions(serviceContainer, feature, context, st
         return;
     }
     const settings = serviceContainer.getSettings();
+    attachCustomAttributesForPostSegmentation(context);
     // Rebuild only holdouts already decided for this user. Holdouts added after the decision
     // was stored are collected by the existing holdout evaluation above.
     const storedInHoldoutIds = storedData.isInHoldoutId ?? storedData.holdoutGroupId ?? [];

@@ -15,20 +15,8 @@
  * limitations under the License.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SdkStatus = void 0;
 exports.notifySdkStatus = notifySdkStatus;
 var SdkStatusCodeEnum_1 = require("../enums/SdkStatusCodeEnum");
-/** Status name, for example SDK_INITIALIZED. getStatus() returns this. */
-var SdkStatus = /** @class */ (function () {
-    function SdkStatus(status) {
-        this.status = status;
-    }
-    SdkStatus.prototype.getStatus = function () {
-        return this.status;
-    };
-    return SdkStatus;
-}());
-exports.SdkStatus = SdkStatus;
 /**
  * Call onStatus with this status.
  * Do nothing if there is no callback, or if this status is unknown.
@@ -42,7 +30,7 @@ function notifySdkStatus(onStatus, statusCode) {
         return;
     }
     try {
-        onStatus(new SdkStatus(statusCode));
+        onStatus(statusCode);
     }
     catch (_a) {
         // If the callback throws, init and shutdown still continue.

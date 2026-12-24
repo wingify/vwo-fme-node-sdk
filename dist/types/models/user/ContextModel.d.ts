@@ -21,6 +21,7 @@ export interface IWingifyContextModel {
   userAgent?: string;
   ipAddress?: string;
   customVariables?: Record<string, any>;
+  customAttributes?: Record<string, any>;
   variationTargetingVariables?: Record<string, dynamic>;
   postSegmentationVariables?: string[];
   bucketingSeed?: string;
@@ -37,6 +38,7 @@ export declare class ContextModel implements IWingifyContextModel {
   userAgent?: string;
   ipAddress?: string;
   customVariables?: Record<string, any>;
+  customAttributes?: Record<string, any>;
   variationTargetingVariables?: Record<string, dynamic>;
   postSegmentationVariables?: string[];
   bucketingSeed?: string;
@@ -54,6 +56,8 @@ export declare class ContextModel implements IWingifyContextModel {
   getIpAddress(): string;
   getCustomVariables(): Record<string, any>;
   setCustomVariables(customVariables: Record<string, any>): void;
+  getCustomAttributes(): Record<string, any>;
+  setCustomAttributes(customAttributes: Record<string, any>): void;
   getVariationTargetingVariables(): Record<string, dynamic>;
   setVariationTargetingVariables(variationTargetingVariables: Record<string, dynamic>): void;
   getVwo(): ContextWingifyModel;
@@ -75,3 +79,9 @@ export declare class ContextModel implements IWingifyContextModel {
    */
   getHasConsented(): boolean;
 }
+/**
+ * Add every custom attribute key to the context's post-segmentation variables.
+ * @param context ContextModel containing the user context
+ * returns nothing
+ */
+export declare function attachCustomAttributesForPostSegmentation(context: ContextModel): void;

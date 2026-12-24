@@ -1216,7 +1216,7 @@ var WingifyClient = /** @class */ (function () {
             var _a, _b;
             return __generator(this, function (_c) {
                 (_b = (_a = this.serviceContainer) === null || _a === void 0 ? void 0 : _a.getLogManager()) === null || _b === void 0 ? void 0 : _b.debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum_1.ApiEnum.GET_STATUS }));
-                return [2 /*return*/, new SdkStatus_1.SdkStatus(this.lifecycleStatus)];
+                return [2 /*return*/, this.lifecycleStatus];
             });
         });
     };

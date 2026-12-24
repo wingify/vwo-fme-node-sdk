@@ -26,7 +26,7 @@ import { BASIC_ROLLOUT_SETTINGS } from '../data/Settings';
 
 const settings = JSON.parse(JSON.stringify(BASIC_ROLLOUT_SETTINGS));
 
-function initOptions(onStatus?: (status: { getStatus: () => string }) => void) {
+function initOptions(onStatus?: (status: string) => void) {
   return {
     sdkKey: 'sdk-key',
     accountId: 'account-id',
@@ -74,7 +74,7 @@ describe('SDK lifecycle status', () => {
 
     const initPromise = init(
       initOptions((status) => {
-        events.push(`status:${status.getStatus()}`);
+        events.push(`status:${status}`);
       }),
     ).then((client) => {
       events.push('init-resolved');
@@ -99,7 +99,7 @@ describe('SDK lifecycle status', () => {
     expect(onInitClient).toBe(client);
 
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
   });
 
   it('does not throw a synchronous init failure and reports SDK_INIT_FAILED', async () => {
@@ -110,7 +110,7 @@ describe('SDK lifecycle status', () => {
 
     const client = await init(
       initOptions((status) => {
-        statuses.push(status.getStatus());
+        statuses.push(status);
       }),
     );
 
@@ -121,16 +121,14 @@ describe('SDK lifecycle status', () => {
   it('returns the client when the constructed client is not initialized and reports SDK_INIT_FAILED', async () => {
     const statuses: string[] = [];
     const failedClient = {
-      getStatus: async () => ({
-        getStatus: () => SdkStatusCodeEnum.SDK_INIT_FAILED,
-      }),
+      getStatus: async () => SdkStatusCodeEnum.SDK_INIT_FAILED,
       shutdown: async () => undefined,
     };
     jest.spyOn(WingifyBuilder.prototype, 'build').mockReturnValue(failedClient as any);
 
     const initPromise = init(
       initOptions((status) => {
-        statuses.push(status.getStatus());
+        statuses.push(status);
       }),
     );
 
@@ -159,14 +157,14 @@ describe('SDK lifecycle status', () => {
       accountId: 'account-id',
       logger: { level: 'error' },
       onStatus: (status) => {
-        statuses.push(status.getStatus());
+        statuses.push(status);
       },
     });
     clients.push(client);
 
     expect(client).toBeDefined();
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
     expect(statuses).toEqual([SdkStatusCodeEnum.SDK_INITIALIZING, SdkStatusCodeEnum.SDK_INIT_FAILED]);
     expect(checkAndPoll).not.toHaveBeenCalled();
   });
@@ -182,7 +180,7 @@ describe('SDK lifecycle status', () => {
     });
     clients.push(client);
 
-    expect((await client.getStatus()).getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
+    expect(await client.getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
     expect(discardSpy).toHaveBeenCalled();
   });
 
@@ -206,7 +204,7 @@ describe('SDK lifecycle status', () => {
     clients.push(client);
 
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
     expect(stopPolling).toHaveBeenCalled();
   });
 
@@ -219,7 +217,7 @@ describe('SDK lifecycle status', () => {
     await client.updateSettings();
 
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
   });
 
   it('returns a client and reports SDK_INIT_FAILED when settings schema is invalid', async () => {
@@ -231,14 +229,14 @@ describe('SDK lifecycle status', () => {
       accountId: 'account-id',
       logger: { level: 'error' },
       onStatus: (status) => {
-        statuses.push(status.getStatus());
+        statuses.push(status);
       },
     });
     clients.push(client);
 
     expect(client).toBeDefined();
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
     expect(statuses).toEqual([SdkStatusCodeEnum.SDK_INITIALIZING, SdkStatusCodeEnum.SDK_INIT_FAILED]);
   });
 
@@ -250,7 +248,7 @@ describe('SDK lifecycle status', () => {
       accountId: 'account-id',
       logger: { level: 'error' },
       onStatus: (status) => {
-        statuses.push(status.getStatus());
+        statuses.push(status);
       },
     });
     if (client) {
@@ -259,7 +257,7 @@ describe('SDK lifecycle status', () => {
 
     expect(client).toBeDefined();
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
     expect(statuses).toEqual([SdkStatusCodeEnum.SDK_INITIALIZING, SdkStatusCodeEnum.SDK_INIT_FAILED]);
   });
 
@@ -279,7 +277,7 @@ describe('SDK lifecycle status', () => {
     expect(client).toBeDefined();
     expect(onInitClient).toBe(client);
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INIT_FAILED);
   });
 
   it('keeps SDK_INITIALIZED when polling cannot fetch settings', async () => {
@@ -301,7 +299,7 @@ describe('SDK lifecycle status', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
   });
 
   it('stops polling when shutdown flush fails and reports SDK_SHUTDOWN_FAILED', async () => {
@@ -309,7 +307,7 @@ describe('SDK lifecycle status', () => {
     const stopPolling = jest.spyOn(ServiceContainer.prototype, 'stopPolling');
     const client = await init(
       initOptions((status) => {
-        statuses.push(status.getStatus());
+        statuses.push(status);
       }),
     );
     clients.push(client);
@@ -321,7 +319,7 @@ describe('SDK lifecycle status', () => {
 
     expect(stopPolling).toHaveBeenCalledTimes(1);
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN_FAILED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN_FAILED);
     expect(statuses).toEqual([
       SdkStatusCodeEnum.SDK_INITIALIZING,
       SdkStatusCodeEnum.SDK_INITIALIZED,
@@ -332,7 +330,7 @@ describe('SDK lifecycle status', () => {
 
   it('returns a later shutdown when the running shutdown succeeds', async () => {
     const statuses: string[] = [];
-    const client = await init(initOptions((status) => statuses.push(status.getStatus())));
+    const client = await init(initOptions((status) => statuses.push(status)));
     clients.push(client);
 
     let releaseFlush: (value: { status: string; events: never[] }) => void = () => undefined;
@@ -363,12 +361,12 @@ describe('SDK lifecycle status', () => {
       SdkStatusCodeEnum.SDK_SHUTDOWN,
     ]);
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
   });
 
   it('starts shutdown again when a waiting call sees the running shutdown fail', async () => {
     const statuses: string[] = [];
-    const client = await init(initOptions((status) => statuses.push(status.getStatus())));
+    const client = await init(initOptions((status) => statuses.push(status)));
     clients.push(client);
 
     const releases: Array<(value: { status: string; events: never[] }) => void> = [];
@@ -408,7 +406,7 @@ describe('SDK lifecycle status', () => {
       SdkStatusCodeEnum.SDK_SHUTDOWN,
     ]);
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
   });
 
   it('does not start another shutdown when init onStatus calls shutdown during retry', async () => {
@@ -419,7 +417,7 @@ describe('SDK lifecycle status', () => {
     let client: IWingifyClient;
     const clientInit = init(
       initOptions((status) => {
-        if (status.getStatus() === SdkStatusCodeEnum.SDK_SHUTTING_DOWN) {
+        if (status === SdkStatusCodeEnum.SDK_SHUTTING_DOWN) {
           shuttingDownCount += 1;
           if (shuttingDownCount === 2 && client) {
             nested = client.shutdown();
@@ -449,7 +447,7 @@ describe('SDK lifecycle status', () => {
     await nested;
 
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
   });
 
   it('completes shutdown during panic without flushing and reports SDK_SHUTDOWN', async () => {
@@ -460,7 +458,7 @@ describe('SDK lifecycle status', () => {
     };
 
     const client = await init({
-      ...initOptions((status) => statuses.push(status.getStatus())),
+      ...initOptions((status) => statuses.push(status)),
       settings: panicSettings,
     });
     clients.push(client);
@@ -473,7 +471,7 @@ describe('SDK lifecycle status', () => {
     expect(flushEvents).not.toHaveBeenCalled();
     expect(discardQueuedEvents).toHaveBeenCalled();
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
     expect(statuses).toEqual([
       SdkStatusCodeEnum.SDK_INITIALIZING,
       SdkStatusCodeEnum.SDK_TURNED_OFF,
@@ -490,19 +488,19 @@ describe('SDK lifecycle status', () => {
     };
 
     const client = await init({
-      ...initOptions((status) => statuses.push(status.getStatus())),
+      ...initOptions((status) => statuses.push(status)),
       settings: panicSettings,
     });
     clients.push(client);
 
     expect(statuses).toEqual([SdkStatusCodeEnum.SDK_INITIALIZING, SdkStatusCodeEnum.SDK_TURNED_OFF]);
     const status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_TURNED_OFF);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_TURNED_OFF);
   });
 
   it('reports SDK_TURNED_OFF when panic mode activates and SDK_INITIALIZED when it clears', async () => {
     const statuses: string[] = [];
-    const client = await init(initOptions((status) => statuses.push(status.getStatus())));
+    const client = await init(initOptions((status) => statuses.push(status)));
     clients.push(client);
 
     const panicService = client.serviceContainer.getPanicModeForcedRefreshControlService();
@@ -515,12 +513,12 @@ describe('SDK lifecycle status', () => {
     panicService.applySettingsControl(panicSettings, SettingsControlApplyMode.APPLY);
 
     let status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_TURNED_OFF);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_TURNED_OFF);
     expect(statuses).toContain(SdkStatusCodeEnum.SDK_TURNED_OFF);
 
     panicService.applyCollectControlPayload({});
     status = await client.getStatus();
-    expect(status.getStatus()).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
+    expect(status).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
     expect(statuses).toContain(SdkStatusCodeEnum.SDK_INITIALIZED);
   });
 
@@ -534,11 +532,11 @@ describe('SDK lifecycle status', () => {
     clients.push(client);
 
     const initStatus = await client.getStatus();
-    expect(initStatus.getStatus()).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
+    expect(initStatus).toBe(SdkStatusCodeEnum.SDK_INITIALIZED);
 
     await expect(client.shutdown()).resolves.toBeUndefined();
 
     const shutdownStatus = await client.getStatus();
-    expect(shutdownStatus.getStatus()).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
+    expect(shutdownStatus).toBe(SdkStatusCodeEnum.SDK_SHUTDOWN);
   });
 });

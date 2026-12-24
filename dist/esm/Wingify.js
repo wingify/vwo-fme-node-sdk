@@ -128,10 +128,9 @@ export async function init(options) {
         };
         return instance
             .then(async (_wingifyInstance) => {
-            const sdkStatus = _wingifyInstance && typeof _wingifyInstance.getStatus === 'function'
+            const statusName = _wingifyInstance && typeof _wingifyInstance.getStatus === 'function'
                 ? await _wingifyInstance.getStatus()
                 : null;
-            const statusName = sdkStatus?.getStatus();
             if (statusName === SdkStatusCodeEnum.SDK_INITIALIZED) {
                 notifySdkStatus(onStatus, SdkStatusCodeEnum.SDK_INITIALIZED);
             }

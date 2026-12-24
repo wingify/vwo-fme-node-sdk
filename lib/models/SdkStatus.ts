@@ -17,20 +17,7 @@
 import { SdkStatusCodeEnum } from '../enums/SdkStatusCodeEnum';
 
 /** Callback from init() options. It receives init and shutdown lifecycle updates. */
-export type SdkStatusCallback = (status: SdkStatus) => void;
-
-/** Status name, for example SDK_INITIALIZED. getStatus() returns this. */
-export class SdkStatus {
-  private readonly status: string;
-
-  constructor(status: string) {
-    this.status = status;
-  }
-
-  getStatus(): string {
-    return this.status;
-  }
-}
+export type SdkStatusCallback = (status: SdkStatusCodeEnum) => void;
 
 /**
  * Call onStatus with this status.
@@ -45,7 +32,7 @@ export function notifySdkStatus(onStatus: SdkStatusCallback | undefined, statusC
     return;
   }
   try {
-    onStatus(new SdkStatus(statusCode));
+    onStatus(statusCode);
   } catch {
     // If the callback throws, init and shutdown still continue.
   }

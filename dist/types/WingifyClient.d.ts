@@ -20,7 +20,7 @@ import { dynamic } from './types/Common';
 import { IWingifyOptions } from './models/WingifyOptionsModel';
 import { ServiceContainer } from './services/ServiceContainer';
 import { SettingsControlApplyMode } from './services/PanicModeForcedRefreshControlService';
-import { SdkStatus } from './models/SdkStatus';
+import { SdkStatusCodeEnum } from './enums/SdkStatusCodeEnum';
 export interface IWingifyClient {
   readonly options?: IWingifyOptions;
   settings: SettingsModel;
@@ -51,7 +51,7 @@ export interface IWingifyClient {
   flushEvents(): Promise<Record<string, any>>;
   shutdown(): Promise<void>;
   setAlias(context: Record<string, any> | string, aliasId: string): Promise<boolean>;
-  getStatus(): Promise<SdkStatus>;
+  getStatus(): Promise<SdkStatusCodeEnum>;
 }
 export declare class WingifyClient implements IWingifyClient {
   settings: SettingsModel;
@@ -240,7 +240,7 @@ export declare class WingifyClient implements IWingifyClient {
    */
   private getUUIDFromContext;
   /** Returns this client's current status. A new init() does not change it. */
-  getStatus(): Promise<SdkStatus>;
+  getStatus(): Promise<SdkStatusCodeEnum>;
   /** Drops queued events and cancels the batch timer so a failed init does not keep flushing. */
   private stopBatchingAfterInitFailure;
   /** Final client status after setup. Panic mode wins over SDK_INITIALIZED. */

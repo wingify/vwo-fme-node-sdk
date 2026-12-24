@@ -21,7 +21,7 @@ import { VariationModel } from '../models/campaign/VariationModel';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
 import { CampaignModel } from '../models/campaign/CampaignModel';
-import { ContextModel } from '../models/user/ContextModel';
+import { attachCustomAttributesForPostSegmentation, ContextModel } from '../models/user/ContextModel';
 import { getRuleTypeLabel } from '../utils/CampaignUtil';
 import { isObject } from '../utils/DataTypeUtil';
 import { buildMessage } from '../utils/LogMessageUtil';
@@ -207,12 +207,13 @@ export class CampaignDecisionService implements ICampaignDecisionService {
               : campaign.getName() + '_' + campaign.getRuleKey(),
         }),
       );
+      attachCustomAttributesForPostSegmentation(context);
 
       return true;
     } else {
       const preSegmentationResult = await serviceContainer
         .getSegmentationManager()
-        .validateSegmentation(segments, context.getCustomVariables());
+        .validateSegmentation(segments, context.getCustomVariables(), context);
 
       if (!preSegmentationResult) {
         serviceContainer.getLogManager().info(
@@ -241,6 +242,7 @@ export class CampaignDecisionService implements ICampaignDecisionService {
           status: 'passed',
         }),
       );
+      attachCustomAttributesForPostSegmentation(context);
 
       return true;
     }

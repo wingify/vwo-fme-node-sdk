@@ -228,7 +228,10 @@ describe('SegmentEvaluator survey leaves', () => {
     );
     const segmentEvaluator = new SegmentEvaluator();
     segmentEvaluator.serviceContainer = serviceContainer;
-    segmentEvaluator.context = { getUuid: () => contextUuid } as ContextModel;
+    segmentEvaluator.context = {
+      getUuid: () => contextUuid,
+      getCustomAttributes: () => ({}),
+    } as ContextModel;
     segmentEvaluator.segmentOperandEvaluator = new SegmentOperandEvaluator(serviceContainer);
     segmentEvaluator.surveyEventStore = store;
     segmentEvaluator.surveyEventOperandEvaluator = new SurveyEventOperandEvaluator(serviceContainer, store);

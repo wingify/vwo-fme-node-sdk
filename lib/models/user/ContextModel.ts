@@ -25,6 +25,7 @@ export interface IWingifyContextModel {
   userAgent?: string;
   ipAddress?: string;
   customVariables?: Record<string, any>;
+  customAttributes?: Record<string, any>;
   variationTargetingVariables?: Record<string, dynamic>;
   postSegmentationVariables?: string[];
   bucketingSeed?: string;
@@ -41,6 +42,7 @@ export class ContextModel implements IWingifyContextModel {
   userAgent?: string;
   ipAddress?: string;
   customVariables?: Record<string, any>;
+  customAttributes?: Record<string, any>;
   variationTargetingVariables?: Record<string, dynamic>;
   postSegmentationVariables?: string[];
   bucketingSeed?: string;
@@ -65,6 +67,9 @@ export class ContextModel implements IWingifyContextModel {
 
     if (context?.customVariables) {
       this.customVariables = context.customVariables;
+    }
+    if (context?.customAttributes) {
+      this.customAttributes = context.customAttributes;
     }
     if (context?.variationTargetingVariables) {
       this.variationTargetingVariables = context.variationTargetingVariables;
@@ -123,6 +128,14 @@ export class ContextModel implements IWingifyContextModel {
 
   setCustomVariables(customVariables: Record<string, any>): void {
     this.customVariables = customVariables;
+  }
+
+  getCustomAttributes(): Record<string, any> {
+    return this.customAttributes;
+  }
+
+  setCustomAttributes(customAttributes: Record<string, any>): void {
+    this.customAttributes = customAttributes;
   }
 
   getVariationTargetingVariables(): Record<string, dynamic> {
@@ -184,4 +197,23 @@ export class ContextModel implements IWingifyContextModel {
     // Undefined means the caller omitted consent, which is treated as allowed.
     return this.hasConsented !== false;
   }
+}
+
+/**
+ * Add every custom attribute key to the context's post-segmentation variables.
+ * @param context ContextModel containing the user context
+ * returns nothing
+ */
+export function attachCustomAttributesForPostSegmentation(context: ContextModel): void {
+  const customAttributes = context.getCustomAttributes() || {};
+  if (!Object.keys(customAttributes).length) {
+    return;
+  }
+  const existing = [...(context.getPostSegmentationVariables() || [])];
+  for (const key of Object.keys(customAttributes)) {
+    if (!existing.includes(key)) {
+      existing.push(key);
+    }
+  }
+  context.setPostSegmentationVariables(existing);
 }

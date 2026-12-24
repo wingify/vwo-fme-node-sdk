@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { attachCustomAttributesForPostSegmentation } from '../models/user/ContextModel.js';
 import { DecisionMaker } from '../packages/decision-maker/index.js';
 import { buildMessage } from './LogMessageUtil.js';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
@@ -72,9 +73,11 @@ export async function getMatchedHoldouts(serviceContainer, feature, context, sto
         const segments = holdout.getSegments() || {};
         let segmentPass = true;
         if (segments && Object.keys(segments).length > 0) {
-            segmentPass = await serviceContainer
-                .getSegmentationManager()
-                .validateSegmentation(segments, context.getCustomVariables());
+            const segmentationManager = serviceContainer.getSegmentationManager();
+            // Bind this request's user before evaluation. The stored-holdout path can reach here
+            // before GetFlag calls setContextualData, and the manager is reused across users.
+            await segmentationManager.setContextualData(serviceContainer, feature, context);
+            segmentPass = await segmentationManager.validateSegmentation(segments, context.getCustomVariables(), context);
         }
         else {
             serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.HOLDOUT_SEGMENTATION_SKIP, {
@@ -85,6 +88,8 @@ export async function getMatchedHoldouts(serviceContainer, feature, context, sto
         // Determine variationId: 1 if IN holdout, 2 if NOT IN holdout
         let variationId;
         let isInHoldout = false;
+        // Holdout reports count both IN and NOT IN, so every custom attribute is sent.
+        attachCustomAttributesForPostSegmentation(context);
         // if the segmentation fails, user is NOT IN holdout (variationId = 2)
         if (!segmentPass) {
             serviceContainer.getLogManager().info(buildMessage(DebugLogMessagesEnum.HOLDOUT_SEGMENTATION_FAIL, {
@@ -168,6 +173,7 @@ export async function sendNetworkCallsForNotInHoldouts(serviceContainer, feature
         if (!updatedNotInHoldoutIds?.includes(holdout.getId()) && !isInHoldoutIds?.includes(holdout.getId())) {
             //update the holdout ids in storage
             updatedNotInHoldoutIds.push(holdout.getId());
+            attachCustomAttributesForPostSegmentation(context);
             const payload = createHoldoutPayload(serviceContainer, EventEnum.VARIATION_SHOWN, holdout.getId(), Constants.VARIATION_NOT_PART_OF_HOLDOUT, context, feature.getId());
             if (serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null) {
                 const response = sendImpressionForVariationShown(serviceContainer, holdout.getId(), Constants.VARIATION_NOT_PART_OF_HOLDOUT, context, feature.getKey(), payload);

@@ -22,6 +22,7 @@ var SegmentOperatorValueEnum;
     SegmentOperatorValueEnum["NOT"] = "not";
     SegmentOperatorValueEnum["OR"] = "or";
     SegmentOperatorValueEnum["CUSTOM_VARIABLE"] = "custom_variable";
+    SegmentOperatorValueEnum["CUSTOM_ATTRIBUTE"] = "custom_attribute";
     SegmentOperatorValueEnum["USER"] = "user";
     SegmentOperatorValueEnum["COUNTRY"] = "country";
     SegmentOperatorValueEnum["REGION"] = "region";

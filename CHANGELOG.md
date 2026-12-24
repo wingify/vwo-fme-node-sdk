@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.110.0] - 2026-12-24
+
+### Added
+
+- Context Keys (`customAttributes`) are now included on variation-shown events for Forced users, and on Impact Analysis events for both Flag On and Flag Off.
+
+  Forced Rollout and Forced Experiment users skip campaign pre-segmentation, so every custom attribute is attached before the variation-shown event is sent. Impact Analysis reports count both Flag On and Flag Off, so every custom attribute is included on those impressions as well. `getFlags` stored-decision impressions include the same keys. If the same key is also in `customVariables`, the custom variable value is sent.
+
+  Example usage:
+
+  ```javascript
+  const flag = await wingifyClient.getFlag('feature-key', {
+    id: 'user-123',
+    customAttributes: { plan: 'gold' },
+  });
+  ```
+
 ## [1.106.0] - 2026-12-24
 
 ### Fixed
@@ -20,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- You can now watch SDK start and stop. Pass `onStatus` to `init()` for updates, and call `await client.getStatus()` to read the current status. Each update is an `SdkStatus` object. `status.getStatus()` returns a name from `SdkStatusCodeEnum`. `SdkStatus` and `SdkStatusCodeEnum` are exported.
+- You can now watch SDK start and stop. Pass `onStatus` to `init()` for updates, and call `await client.getStatus()` to read the current status. Each update is a name from `SdkStatusCodeEnum`. `SdkStatusCodeEnum` is exported.
 
   `onStatus` is called with `SDK_INITIALIZING` when start begins. If the SDK is ready, you get `SDK_INITIALIZED`. If start failed, you get `SDK_INIT_FAILED`. If panic mode is already on in settings, you get `SDK_TURNED_OFF`. Later, panic mode sends `SDK_TURNED_OFF`, then `SDK_INITIALIZED` when panic clears. The same callback gets `SDK_SHUTTING_DOWN`, then `SDK_SHUTDOWN` or `SDK_SHUTDOWN_FAILED` when you call `shutdown()`.
 
@@ -36,14 +53,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       accountId: '123456',
       sdkKey: '32-alpha-numeric-sdk-key',
       onStatus: (status) => {
-        console.log(status.getStatus());
+        console.log(status);
         // SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED, SDK_TURNED_OFF,
         // SDK_SHUTTING_DOWN, SDK_SHUTDOWN, SDK_SHUTDOWN_FAILED
       },
     });
 
     const status = await wingifyClient.getStatus();
-    console.log(status.getStatus() === SdkStatusCodeEnum.SDK_INITIALIZED); // true
+    console.log(status === SdkStatusCodeEnum.SDK_INITIALIZED); // true
 
     await wingifyClient.shutdown();
   })();

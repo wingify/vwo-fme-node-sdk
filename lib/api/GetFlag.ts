@@ -22,7 +22,7 @@ import { CampaignModel } from '../models/campaign/CampaignModel';
 import { FeatureModel } from '../models/campaign/FeatureModel';
 import { VariableModel } from '../models/campaign/VariableModel';
 import { VariationModel } from '../models/campaign/VariationModel';
-import { ContextModel } from '../models/user/ContextModel';
+import { attachCustomAttributesForPostSegmentation, ContextModel } from '../models/user/ContextModel';
 import { LogLevelEnum } from '../packages/logger';
 import { StorageService } from '../services/StorageService';
 import {
@@ -1373,6 +1373,7 @@ export class FlagApi {
         );
       }
       if (shouldFireImpressionEvents) {
+        attachCustomAttributesForPostSegmentation(context);
         const payload = getTrackUserPayloadData(
           serviceContainer,
           EventEnum.VARIATION_SHOWN,
@@ -1648,6 +1649,8 @@ function collectStoredDecisionImpressions(
   }
 
   const settings = serviceContainer.getSettings();
+
+  attachCustomAttributesForPostSegmentation(context);
 
   // Rebuild only holdouts already decided for this user. Holdouts added after the decision
   // was stored are collected by the existing holdout evaluation above.

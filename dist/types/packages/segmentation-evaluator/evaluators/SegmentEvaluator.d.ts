@@ -16,25 +16,43 @@ export declare class SegmentEvaluator implements Segmentation {
   surveyEventOperandEvaluator: SurveyEventOperandEvaluator;
   /**
    * Validates if the segmentation defined in the DSL is applicable based on the provided properties.
+   * Custom attributes come from the caller when passed. When omitted, the context stored by setContextualData is used.
    * @param dsl The domain-specific language defining the segmentation rules.
    * @param properties The properties against which the DSL rules are evaluated.
+   * @param customAttributes Custom attributes for this evaluation. Undefined uses the stored context.
+   * @param evaluationContext User context for this evaluation. Undefined uses the stored context.
    * @returns A Promise resolving to a boolean indicating if the segmentation is valid.
    */
-  isSegmentationValid(dsl: Record<string, dynamic>, properties: Record<string, dynamic>): Promise<boolean>;
+  isSegmentationValid(
+    dsl: Record<string, dynamic>,
+    properties: Record<string, dynamic>,
+    customAttributes?: Record<string, dynamic>,
+    evaluationContext?: ContextModel,
+  ): Promise<boolean>;
   /**
    * Evaluates if any of the DSL nodes are valid using the OR logic.
    * @param dslNodes Array of DSL nodes to evaluate.
    * @param customVariables Custom variables provided for evaluation.
    * @returns A Promise resolving to a boolean indicating if any of the nodes are valid.
    */
-  some(dslNodes: Array<Record<string, dynamic>>, customVariables: Record<string, dynamic>): Promise<boolean>;
+  some(
+    dslNodes: Array<Record<string, dynamic>>,
+    customVariables: Record<string, dynamic>,
+    customAttributes?: Record<string, dynamic>,
+    evaluationContext?: ContextModel,
+  ): Promise<boolean>;
   /**
    * Evaluates all DSL nodes using the AND logic.
    * @param dslNodes Array of DSL nodes to evaluate.
    * @param customVariables Custom variables provided for evaluation.
    * @returns A Promise resolving to a boolean indicating if all nodes are valid.
    */
-  every(dslNodes: Array<Record<string, dynamic>>, customVariables: Record<string, dynamic>): Promise<boolean>;
+  every(
+    dslNodes: Array<Record<string, dynamic>>,
+    customVariables: Record<string, dynamic>,
+    customAttributes?: Record<string, dynamic>,
+    evaluationContext?: ContextModel,
+  ): Promise<boolean>;
   /**
    * Adds location values from a DSL node to a map.
    * @param dsl DSL node containing location data.

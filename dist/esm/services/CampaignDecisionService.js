@@ -17,6 +17,7 @@ import { DecisionMaker } from '../packages/decision-maker/index.js';
 import { Constants } from '../constants/index.js';
 import { CampaignTypeEnum } from '../enums/CampaignTypeEnum.js';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages/index.js';
+import { attachCustomAttributesForPostSegmentation } from '../models/user/ContextModel.js';
 import { getRuleTypeLabel } from '../utils/CampaignUtil.js';
 import { isObject } from '../utils/DataTypeUtil.js';
 import { buildMessage } from '../utils/LogMessageUtil.js';
@@ -144,12 +145,13 @@ export class CampaignDecisionService {
                     ? campaign.getKey()
                     : campaign.getName() + '_' + campaign.getRuleKey(),
             }));
+            attachCustomAttributesForPostSegmentation(context);
             return true;
         }
         else {
             const preSegmentationResult = await serviceContainer
                 .getSegmentationManager()
-                .validateSegmentation(segments, context.getCustomVariables());
+                .validateSegmentation(segments, context.getCustomVariables(), context);
             if (!preSegmentationResult) {
                 serviceContainer.getLogManager().info(buildMessage(InfoLogMessagesEnum.SEGMENTATION_STATUS, {
                     userId: context.getId(),
@@ -169,6 +171,7 @@ export class CampaignDecisionService {
                     : campaign.getName() + '_' + campaign.getRuleKey(),
                 status: 'passed',
             }));
+            attachCustomAttributesForPostSegmentation(context);
             return true;
         }
     }

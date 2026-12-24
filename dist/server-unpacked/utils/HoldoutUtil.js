@@ -63,6 +63,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getApplicableHoldouts = getApplicableHoldouts;
 exports.getMatchedHoldouts = getMatchedHoldouts;
 exports.sendNetworkCallsForNotInHoldouts = sendNetworkCallsForNotInHoldouts;
+var ContextModel_1 = require("../models/user/ContextModel");
 var decision_maker_1 = require("../packages/decision-maker");
 var LogMessageUtil_1 = require("./LogMessageUtil");
 var log_messages_1 = require("../enums/log-messages");
@@ -93,7 +94,7 @@ function getApplicableHoldouts(settings, featureId) {
  */
 function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
     return __awaiter(this, void 0, void 0, function () {
-        var settings, isInHoldoutIds, notInHoldoutIds, alreadyEvaluatedHoldoutIds, featureId, applicableHoldouts, notMatchedHoldouts, matchedHoldouts, holdoutPayloads, holdoutEvaluations, _i, applicableHoldouts_1, holdout, segments, segmentPass, variationId, isInHoldout, hashKey, bucket, payload;
+        var settings, isInHoldoutIds, notInHoldoutIds, alreadyEvaluatedHoldoutIds, featureId, applicableHoldouts, notMatchedHoldouts, matchedHoldouts, holdoutPayloads, holdoutEvaluations, _i, applicableHoldouts_1, holdout, segments, segmentPass, segmentationManager, variationId, isInHoldout, hashKey, bucket, payload;
         var _a, _b;
         return __generator(this, function (_c) {
             switch (_c.label) {
@@ -115,33 +116,41 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     _i = 0, applicableHoldouts_1 = applicableHoldouts;
                     _c.label = 1;
                 case 1:
-                    if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 6];
+                    if (!(_i < applicableHoldouts_1.length)) return [3 /*break*/, 7];
                     holdout = applicableHoldouts_1[_i];
                     if (alreadyEvaluatedHoldoutIds.includes(holdout.getId())) {
                         serviceContainer.getLogManager().debug((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.HOLDOUT_SKIP_EVALUATION, {
                             holdoutId: holdout.getId(),
                             reason: "user ".concat(context.getId(), " was already evaluated for feature with id: ").concat(featureId, "; SKIP decision making altogether."),
                         }));
-                        return [3 /*break*/, 5];
+                        return [3 /*break*/, 6];
                     }
                     segments = holdout.getSegments() || {};
                     segmentPass = true;
-                    if (!(segments && Object.keys(segments).length > 0)) return [3 /*break*/, 3];
-                    return [4 /*yield*/, serviceContainer
-                            .getSegmentationManager()
-                            .validateSegmentation(segments, context.getCustomVariables())];
+                    if (!(segments && Object.keys(segments).length > 0)) return [3 /*break*/, 4];
+                    segmentationManager = serviceContainer.getSegmentationManager();
+                    // Bind this request's user before evaluation. The stored-holdout path can reach here
+                    // before GetFlag calls setContextualData, and the manager is reused across users.
+                    return [4 /*yield*/, segmentationManager.setContextualData(serviceContainer, feature, context)];
                 case 2:
-                    segmentPass = _c.sent();
-                    return [3 /*break*/, 4];
+                    // Bind this request's user before evaluation. The stored-holdout path can reach here
+                    // before GetFlag calls setContextualData, and the manager is reused across users.
+                    _c.sent();
+                    return [4 /*yield*/, segmentationManager.validateSegmentation(segments, context.getCustomVariables(), context)];
                 case 3:
+                    segmentPass = _c.sent();
+                    return [3 /*break*/, 5];
+                case 4:
                     serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.InfoLogMessagesEnum.HOLDOUT_SEGMENTATION_SKIP, {
                         holdoutId: holdout.getId(),
                         userId: context.getId(),
                     }));
-                    _c.label = 4;
-                case 4:
+                    _c.label = 5;
+                case 5:
                     variationId = void 0;
                     isInHoldout = false;
+                    // Holdout reports count both IN and NOT IN, so every custom attribute is sent.
+                    (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                     // if the segmentation fails, user is NOT IN holdout (variationId = 2)
                     if (!segmentPass) {
                         serviceContainer.getLogManager().info((0, LogMessageUtil_1.buildMessage)(log_messages_1.DebugLogMessagesEnum.HOLDOUT_SEGMENTATION_FAIL, {
@@ -190,11 +199,11 @@ function getMatchedHoldouts(serviceContainer, feature, context, storedData) {
                     variationId, // 1 if IN holdout, 2 if NOT IN holdout
                     context, featureId);
                     holdoutPayloads.push(payload);
-                    _c.label = 5;
-                case 5:
+                    _c.label = 6;
+                case 6:
                     _i++;
                     return [3 /*break*/, 1];
-                case 6: return [2 /*return*/, {
+                case 7: return [2 /*return*/, {
                         matchedHoldouts: matchedHoldouts,
                         notMatchedHoldouts: notMatchedHoldouts,
                         holdoutPayloads: holdoutPayloads,
@@ -235,6 +244,7 @@ function sendNetworkCallsForNotInHoldouts(serviceContainer, feature, context, de
                     if (!(!(updatedNotInHoldoutIds === null || updatedNotInHoldoutIds === void 0 ? void 0 : updatedNotInHoldoutIds.includes(holdout.getId())) && !(isInHoldoutIds === null || isInHoldoutIds === void 0 ? void 0 : isInHoldoutIds.includes(holdout.getId())))) return [3 /*break*/, 5];
                     //update the holdout ids in storage
                     updatedNotInHoldoutIds.push(holdout.getId());
+                    (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                     payload = (0, NetworkUtil_1.createHoldoutPayload)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, holdout.getId(), index_1.Constants.VARIATION_NOT_PART_OF_HOLDOUT, context, feature.getId());
                     if (!(serviceContainer.getSettingsService().isGatewayServiceProvided && payload != null)) return [3 /*break*/, 4];
                     response = (0, ImpressionUtil_1.sendImpressionForVariationShown)(serviceContainer, holdout.getId(), index_1.Constants.VARIATION_NOT_PART_OF_HOLDOUT, context, feature.getKey(), payload);

@@ -69,15 +69,19 @@ var SegmentEvaluator = /** @class */ (function () {
     }
     /**
      * Validates if the segmentation defined in the DSL is applicable based on the provided properties.
+     * Custom attributes come from the caller when passed. When omitted, the context stored by setContextualData is used.
      * @param dsl The domain-specific language defining the segmentation rules.
      * @param properties The properties against which the DSL rules are evaluated.
+     * @param customAttributes Custom attributes for this evaluation. Undefined uses the stored context.
+     * @param evaluationContext User context for this evaluation. Undefined uses the stored context.
      * @returns A Promise resolving to a boolean indicating if the segmentation is valid.
      */
-    SegmentEvaluator.prototype.isSegmentationValid = function (dsl, properties) {
+    SegmentEvaluator.prototype.isSegmentationValid = function (dsl, properties, customAttributes, evaluationContext) {
         return __awaiter(this, void 0, void 0, function () {
-            var surveyOperand, _a, key, value, operator, subDsl, _b, customVariableSurveyResult;
-            return __generator(this, function (_c) {
-                switch (_c.label) {
+            var surveyOperand, _a, key, value, operator, subDsl, storedAttributes, attributes, activeContext, _b, customVariableSurveyResult;
+            var _c;
+            return __generator(this, function (_d) {
+                switch (_d.label) {
                     case 0:
                         surveyOperand = SurveySegmentDslAdapter_1.SurveySegmentDslAdapter.normalizeToSurveyOperand(dsl);
                         if (surveyOperand) {
@@ -86,40 +90,46 @@ var SegmentEvaluator = /** @class */ (function () {
                         _a = (0, SegmentUtil_1.getKeyValue)(dsl), key = _a.key, value = _a.value;
                         operator = key;
                         subDsl = value;
+                        storedAttributes = ((_c = this.context) === null || _c === void 0 ? void 0 : _c.getCustomAttributes()) || {};
+                        attributes = customAttributes !== undefined ? customAttributes : storedAttributes;
+                        activeContext = evaluationContext !== null && evaluationContext !== void 0 ? evaluationContext : this.context;
                         _b = operator;
                         switch (_b) {
                             case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.NOT: return [3 /*break*/, 1];
                             case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.AND: return [3 /*break*/, 3];
                             case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OR: return [3 /*break*/, 5];
                             case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.CUSTOM_VARIABLE: return [3 /*break*/, 7];
-                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.USER: return [3 /*break*/, 9];
-                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.UA: return [3 /*break*/, 10];
-                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.IP: return [3 /*break*/, 11];
-                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.BROWSER_VERSION: return [3 /*break*/, 12];
-                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OS_VERSION: return [3 /*break*/, 13];
-                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.WEB_CAMPAIGN_VARIATION: return [3 /*break*/, 14];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.CUSTOM_ATTRIBUTE: return [3 /*break*/, 9];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.USER: return [3 /*break*/, 11];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.UA: return [3 /*break*/, 12];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.IP: return [3 /*break*/, 13];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.BROWSER_VERSION: return [3 /*break*/, 14];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OS_VERSION: return [3 /*break*/, 15];
+                            case SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.WEB_CAMPAIGN_VARIATION: return [3 /*break*/, 16];
                         }
-                        return [3 /*break*/, 15];
-                    case 1: return [4 /*yield*/, this.isSegmentationValid(subDsl, properties)];
-                    case 2: return [2 /*return*/, !(_c.sent())];
-                    case 3: return [4 /*yield*/, this.every(subDsl, properties)];
-                    case 4: return [2 /*return*/, _c.sent()];
-                    case 5: return [4 /*yield*/, this.some(subDsl, properties)];
-                    case 6: return [2 /*return*/, _c.sent()];
+                        return [3 /*break*/, 17];
+                    case 1: return [4 /*yield*/, this.isSegmentationValid(subDsl, properties, attributes, activeContext)];
+                    case 2: return [2 /*return*/, !(_d.sent())];
+                    case 3: return [4 /*yield*/, this.every(subDsl, properties, attributes, activeContext)];
+                    case 4: return [2 /*return*/, _d.sent()];
+                    case 5: return [4 /*yield*/, this.some(subDsl, properties, attributes, activeContext)];
+                    case 6: return [2 /*return*/, _d.sent()];
                     case 7:
                         customVariableSurveyResult = this.evaluateSurveyOperand(subDsl);
                         if (customVariableSurveyResult !== null) {
                             return [2 /*return*/, customVariableSurveyResult];
                         }
                         return [4 /*yield*/, this.segmentOperandEvaluator.evaluateCustomVariableDSL(subDsl, properties, this.context)];
-                    case 8: return [2 /*return*/, _c.sent()];
-                    case 9: return [2 /*return*/, this.segmentOperandEvaluator.evaluateUserDSL(subDsl, properties)];
-                    case 10: return [2 /*return*/, this.segmentOperandEvaluator.evaluateUserAgentDSL(subDsl, this.context)];
-                    case 11: return [2 /*return*/, this.segmentOperandEvaluator.evaluateStringOperandDSL(subDsl, this.context, SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.IP)];
-                    case 12: return [2 /*return*/, this.segmentOperandEvaluator.evaluateStringOperandDSL(subDsl, this.context, SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.BROWSER_VERSION)];
-                    case 13: return [2 /*return*/, this.segmentOperandEvaluator.evaluateStringOperandDSL(subDsl, this.context, SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OS_VERSION)];
-                    case 14: return [2 /*return*/, this.segmentOperandEvaluator.evaluateCampaignVariationDSL(subDsl, this.context)];
-                    case 15: return [2 /*return*/, false];
+                    case 8: return [2 /*return*/, _d.sent()];
+                    case 9: return [4 /*yield*/, this.segmentOperandEvaluator.evaluateCustomVariableDSL(subDsl, attributes, activeContext)];
+                    case 10: return [2 /*return*/, _d.sent()];
+                    case 11: return [2 /*return*/, this.segmentOperandEvaluator.evaluateUserDSL(subDsl, properties)];
+                    case 12: return [2 /*return*/, this.segmentOperandEvaluator.evaluateUserAgentDSL(subDsl, this.context)];
+                    case 13: return [2 /*return*/, this.segmentOperandEvaluator.evaluateStringOperandDSL(subDsl, this.context, SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.IP)];
+                    case 14: return [2 /*return*/, this.segmentOperandEvaluator.evaluateStringOperandDSL(subDsl, this.context, SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.BROWSER_VERSION)];
+                    case 15: return [2 /*return*/, this.segmentOperandEvaluator.evaluateStringOperandDSL(subDsl, this.context, SegmentOperatorValueEnum_1.SegmentOperatorValueEnum.OS_VERSION)];
+                    case 16: return [2 /*return*/, this.segmentOperandEvaluator.evaluateCampaignVariationDSL(subDsl, this.context)];
+                    case 17: return [2 /*return*/, false];
                 }
             });
         });
@@ -130,7 +140,7 @@ var SegmentEvaluator = /** @class */ (function () {
      * @param customVariables Custom variables provided for evaluation.
      * @returns A Promise resolving to a boolean indicating if any of the nodes are valid.
      */
-    SegmentEvaluator.prototype.some = function (dslNodes, customVariables) {
+    SegmentEvaluator.prototype.some = function (dslNodes, customVariables, customAttributes, evaluationContext) {
         return __awaiter(this, void 0, void 0, function () {
             var uaParserMap, keyCount, isUaParser, _i, dslNodes_1, dsl, _loop_1, this_1, _a, _b, _c, _d, key, state_1, uaParserResult, err_1;
             return __generator(this, function (_e) {
@@ -229,7 +239,7 @@ var SegmentEvaluator = /** @class */ (function () {
                             err: (0, FunctionUtil_1.getFormattedErrorMessage)(err_1),
                         }, { an: ApiEnum_1.ApiEnum.GET_FLAG, uuid: this.context.getUuid(), sId: this.context.getSessionId() });
                         return [3 /*break*/, 9];
-                    case 9: return [4 /*yield*/, this.isSegmentationValid(dsl, customVariables)];
+                    case 9: return [4 /*yield*/, this.isSegmentationValid(dsl, customVariables, customAttributes, evaluationContext)];
                     case 10:
                         // Recursively check each DSL node
                         if (_e.sent()) {
@@ -250,7 +260,7 @@ var SegmentEvaluator = /** @class */ (function () {
      * @param customVariables Custom variables provided for evaluation.
      * @returns A Promise resolving to a boolean indicating if all nodes are valid.
      */
-    SegmentEvaluator.prototype.every = function (dslNodes, customVariables) {
+    SegmentEvaluator.prototype.every = function (dslNodes, customVariables, customAttributes, evaluationContext) {
         return __awaiter(this, void 0, void 0, function () {
             var locationMap, _i, dslNodes_2, dsl, segmentResult, res;
             return __generator(this, function (_a) {
@@ -272,7 +282,7 @@ var SegmentEvaluator = /** @class */ (function () {
                         segmentResult = _a.sent();
                         return [2 /*return*/, segmentResult];
                     case 3: return [3 /*break*/, 6];
-                    case 4: return [4 /*yield*/, this.isSegmentationValid(dsl, customVariables)];
+                    case 4: return [4 /*yield*/, this.isSegmentationValid(dsl, customVariables, customAttributes, evaluationContext)];
                     case 5:
                         res = _a.sent();
                         if (!res) {

@@ -16,7 +16,7 @@
 
 import { SettingsModel } from '../models/settings/SettingsModel';
 import { HoldoutModel } from '../models/campaign/HoldoutModel';
-import { ContextModel } from '../models/user/ContextModel';
+import { attachCustomAttributesForPostSegmentation, ContextModel } from '../models/user/ContextModel';
 import { DecisionMaker } from '../packages/decision-maker';
 import { buildMessage } from './LogMessageUtil';
 import { DebugLogMessagesEnum, InfoLogMessagesEnum } from '../enums/log-messages';
@@ -110,9 +110,11 @@ export async function getMatchedHoldouts(
     const segments = holdout.getSegments() || {};
     let segmentPass = true;
     if (segments && Object.keys(segments).length > 0) {
-      segmentPass = await serviceContainer
-        .getSegmentationManager()
-        .validateSegmentation(segments, context.getCustomVariables());
+      const segmentationManager = serviceContainer.getSegmentationManager();
+      // Bind this request's user before evaluation. The stored-holdout path can reach here
+      // before GetFlag calls setContextualData, and the manager is reused across users.
+      await segmentationManager.setContextualData(serviceContainer, feature, context);
+      segmentPass = await segmentationManager.validateSegmentation(segments, context.getCustomVariables(), context);
     } else {
       serviceContainer.getLogManager().info(
         buildMessage(InfoLogMessagesEnum.HOLDOUT_SEGMENTATION_SKIP, {
@@ -125,6 +127,9 @@ export async function getMatchedHoldouts(
     // Determine variationId: 1 if IN holdout, 2 if NOT IN holdout
     let variationId: number;
     let isInHoldout = false;
+
+    // Holdout reports count both IN and NOT IN, so every custom attribute is sent.
+    attachCustomAttributesForPostSegmentation(context);
 
     // if the segmentation fails, user is NOT IN holdout (variationId = 2)
     if (!segmentPass) {
@@ -232,6 +237,7 @@ export async function sendNetworkCallsForNotInHoldouts(
     if (!updatedNotInHoldoutIds?.includes(holdout.getId()) && !isInHoldoutIds?.includes(holdout.getId())) {
       //update the holdout ids in storage
       updatedNotInHoldoutIds.push(holdout.getId());
+      attachCustomAttributesForPostSegmentation(context);
       const payload = createHoldoutPayload(
         serviceContainer,
         EventEnum.VARIATION_SHOWN,

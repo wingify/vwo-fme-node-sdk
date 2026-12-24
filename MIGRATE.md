@@ -44,7 +44,7 @@ Legacy `IVWO*` types on `vwo-fme-node-sdk` remain supported; they are thin alias
 
 2. **Initialize** — call `init()` with `accountId` and `sdkKey`. Initialization is **async** and returns a client (`IWingifyClient`).
 
-3. **Build user context** — pass a plain object with at least `id` (string). Optional: `customVariables`, `userAgent`, `ipAddress`, `bucketingSeed`, etc. See [README.md](README.md#user-context).
+3. **Build user context** — pass a plain object with at least `id` (string). Optional: `customVariables`, `customAttributes`, `userAgent`, `ipAddress`, `bucketingSeed`, etc. See [README.md](README.md#user-context).
 
 4. **Evaluate flags** — `await client.getFlag(featureKey, context)`. Result is a `Flag` with `isEnabled()`, `getVariable()`, `getVariables()`, `getVariation()`.
 

@@ -179,7 +179,7 @@ function init(options) {
                 };
                 return [2 /*return*/, instance
                         .then(function (_wingifyInstance) { return __awaiter(_this, void 0, void 0, function () {
-                        var sdkStatus, _a, statusName;
+                        var statusName, _a;
                         return __generator(this, function (_b) {
                             switch (_b.label) {
                                 case 0:
@@ -192,8 +192,7 @@ function init(options) {
                                     _a = null;
                                     _b.label = 3;
                                 case 3:
-                                    sdkStatus = _a;
-                                    statusName = sdkStatus === null || sdkStatus === void 0 ? void 0 : sdkStatus.getStatus();
+                                    statusName = _a;
                                     if (statusName === SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED) {
                                         (0, SdkStatus_1.notifySdkStatus)(onStatus, SdkStatusCodeEnum_1.SdkStatusCodeEnum.SDK_INITIALIZED);
                                     }

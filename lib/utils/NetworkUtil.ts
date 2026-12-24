@@ -267,6 +267,32 @@ export function _getEventBasePayload(
 }
 
 /**
+ * Copies post-segmentation keys onto visitor props.
+ * Custom variables win when the same key exists in custom attributes.
+ *
+ * @param properties - Event payload whose visitor props will be updated.
+ * @param context - User context that holds custom variables, custom attributes, and post-segmentation keys.
+ */
+function addPostSegmentationVisitorProps(properties: Record<string, any>, context: ContextModel): void {
+  const postSegmentationVariables = context.getPostSegmentationVariables();
+  const visitorProps = properties?.d?.visitor?.props;
+  if (!postSegmentationVariables?.length || !visitorProps) {
+    return;
+  }
+
+  const customVariables = context.getCustomVariables();
+  const customAttributes = context.getCustomAttributes() || {};
+
+  for (const key of postSegmentationVariables) {
+    if (customVariables && Object.prototype.hasOwnProperty.call(customVariables, key)) {
+      visitorProps[key] = customVariables[key];
+    } else if (Object.prototype.hasOwnProperty.call(customAttributes, key)) {
+      visitorProps[key] = customAttributes[key];
+    }
+  }
+}
+
+/**
  * Builds payload to track the visitor.
  * @param {ServiceContainer} serviceContainer - The service container instance.
  * @param {String} eventName - The name of the event.
@@ -285,8 +311,6 @@ export function getTrackUserPayloadData(
   const userId = context.getId();
   const visitorUserAgent = context.getUserAgent();
   const ipAddress = context.getIpAddress();
-  const customVariables = context.getCustomVariables();
-  const postSegmentationVariables = context.getPostSegmentationVariables();
   const properties = _getEventBasePayload(
     serviceContainer.getSettingsService(),
     userId,
@@ -307,19 +331,7 @@ export function getTrackUserPayloadData(
   properties.d.event.props.variation = variationId;
   properties.d.event.props.isFirst = 1;
 
-  // Add post-segmentation variables if they exist in custom variables
-  if (
-    postSegmentationVariables &&
-    postSegmentationVariables.length > 0 &&
-    customVariables &&
-    Object.keys(customVariables).length > 0
-  ) {
-    for (const key of postSegmentationVariables) {
-      if (customVariables[key]) {
-        properties.d.visitor.props[key] = customVariables[key];
-      }
-    }
-  }
+  addPostSegmentationVisitorProps(properties, context);
 
   // Add IP address as a standard attribute if available
   if (ipAddress) {
@@ -942,6 +954,8 @@ export function createHoldoutPayload(
   properties.d.event.props.variation = variationId;
   properties.d.event.props.isFirst = 1;
   properties.d.event.props.fId = featureId;
+
+  addPostSegmentationVisitorProps(properties, context);
 
   return properties;
 }

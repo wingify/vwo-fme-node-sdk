@@ -14,15 +14,6 @@
  * limitations under the License.
  */
 import { SdkStatusCodeEnum } from '../enums/SdkStatusCodeEnum.js';
-/** Status name, for example SDK_INITIALIZED. getStatus() returns this. */
-export class SdkStatus {
-    constructor(status) {
-        this.status = status;
-    }
-    getStatus() {
-        return this.status;
-    }
-}
 /**
  * Call onStatus with this status.
  * Do nothing if there is no callback, or if this status is unknown.
@@ -36,7 +27,7 @@ export function notifySdkStatus(onStatus, statusCode) {
         return;
     }
     try {
-        onStatus(new SdkStatus(statusCode));
+        onStatus(statusCode);
     }
     catch {
         // If the callback throws, init and shutdown still continue.

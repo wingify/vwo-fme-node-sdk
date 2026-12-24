@@ -286,6 +286,32 @@ function _getEventBasePayload(settingsService, userId, eventName, visitorUserAge
     return properties;
 }
 /**
+ * Copies post-segmentation keys onto visitor props.
+ * Custom variables win when the same key exists in custom attributes.
+ *
+ * @param properties - Event payload whose visitor props will be updated.
+ * @param context - User context that holds custom variables, custom attributes, and post-segmentation keys.
+ */
+function addPostSegmentationVisitorProps(properties, context) {
+    var _a, _b;
+    var postSegmentationVariables = context.getPostSegmentationVariables();
+    var visitorProps = (_b = (_a = properties === null || properties === void 0 ? void 0 : properties.d) === null || _a === void 0 ? void 0 : _a.visitor) === null || _b === void 0 ? void 0 : _b.props;
+    if (!(postSegmentationVariables === null || postSegmentationVariables === void 0 ? void 0 : postSegmentationVariables.length) || !visitorProps) {
+        return;
+    }
+    var customVariables = context.getCustomVariables();
+    var customAttributes = context.getCustomAttributes() || {};
+    for (var _i = 0, postSegmentationVariables_1 = postSegmentationVariables; _i < postSegmentationVariables_1.length; _i++) {
+        var key = postSegmentationVariables_1[_i];
+        if (customVariables && Object.prototype.hasOwnProperty.call(customVariables, key)) {
+            visitorProps[key] = customVariables[key];
+        }
+        else if (Object.prototype.hasOwnProperty.call(customAttributes, key)) {
+            visitorProps[key] = customAttributes[key];
+        }
+    }
+}
+/**
  * Builds payload to track the visitor.
  * @param {ServiceContainer} serviceContainer - The service container instance.
  * @param {String} eventName - The name of the event.
@@ -298,8 +324,6 @@ function getTrackUserPayloadData(serviceContainer, eventName, campaignId, variat
     var userId = context.getId();
     var visitorUserAgent = context.getUserAgent();
     var ipAddress = context.getIpAddress();
-    var customVariables = context.getCustomVariables();
-    var postSegmentationVariables = context.getPostSegmentationVariables();
     var properties = _getEventBasePayload(serviceContainer.getSettingsService(), userId, eventName, visitorUserAgent, ipAddress);
     if (context.getSessionId() !== 0) {
         properties.d.sessionId = context.getSessionId();
@@ -312,18 +336,7 @@ function getTrackUserPayloadData(serviceContainer, eventName, campaignId, variat
     properties.d.event.props.id = campaignId;
     properties.d.event.props.variation = variationId;
     properties.d.event.props.isFirst = 1;
-    // Add post-segmentation variables if they exist in custom variables
-    if (postSegmentationVariables &&
-        postSegmentationVariables.length > 0 &&
-        customVariables &&
-        Object.keys(customVariables).length > 0) {
-        for (var _i = 0, postSegmentationVariables_1 = postSegmentationVariables; _i < postSegmentationVariables_1.length; _i++) {
-            var key = postSegmentationVariables_1[_i];
-            if (customVariables[key]) {
-                properties.d.visitor.props[key] = customVariables[key];
-            }
-        }
-    }
+    addPostSegmentationVisitorProps(properties, context);
     // Add IP address as a standard attribute if available
     if (ipAddress) {
         properties.d.visitor.props.ip = ipAddress;
@@ -792,6 +805,7 @@ function createHoldoutPayload(serviceContainer, eventName, holdoutId, variationI
     properties.d.event.props.variation = variationId;
     properties.d.event.props.isFirst = 1;
     properties.d.event.props.fId = featureId;
+    addPostSegmentationVisitorProps(properties, context);
     return properties;
 }
 //# sourceMappingURL=NetworkUtil.js.map

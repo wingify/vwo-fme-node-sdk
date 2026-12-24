@@ -72,7 +72,7 @@ import { ServiceContainerRegistry } from './services/ServiceContainerRegistry';
 import { sendPanicCollectHeartbeatRequest } from './utils/NetworkUtil';
 import { EventEnum } from './enums/EventEnum';
 import { SettingsControlApplyMode } from './services/PanicModeForcedRefreshControlService';
-import { SdkStatus, SdkStatusCallback, notifySdkStatus } from './models/SdkStatus';
+import { SdkStatusCallback, notifySdkStatus } from './models/SdkStatus';
 import { SdkStatusCodeEnum } from './enums/SdkStatusCodeEnum';
 
 export interface IWingifyClient {
@@ -106,7 +106,7 @@ export interface IWingifyClient {
   flushEvents(): Promise<Record<string, any>>;
   shutdown(): Promise<void>;
   setAlias(context: Record<string, any> | string, aliasId: string): Promise<boolean>;
-  getStatus(): Promise<SdkStatus>;
+  getStatus(): Promise<SdkStatusCodeEnum>;
 }
 
 export class WingifyClient implements IWingifyClient {
@@ -1380,11 +1380,11 @@ export class WingifyClient implements IWingifyClient {
   }
 
   /** Returns this client's current status. A new init() does not change it. */
-  async getStatus(): Promise<SdkStatus> {
+  async getStatus(): Promise<SdkStatusCodeEnum> {
     this.serviceContainer
       ?.getLogManager()
       ?.debug(buildMessage(DebugLogMessagesEnum.API_CALLED, { apiName: ApiEnum.GET_STATUS }));
-    return new SdkStatus(this.lifecycleStatus);
+    return this.lifecycleStatus;
   }
 
   /** Drops queued events and cancels the batch timer so a failed init does not keep flushing. */

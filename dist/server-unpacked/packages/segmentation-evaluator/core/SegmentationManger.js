@@ -134,18 +134,21 @@ var SegmentationManager = /** @class */ (function () {
      * @param {any} context - Optional context.
      * @returns {Promise<boolean>} True if segmentation is valid, otherwise false.
      */
-    SegmentationManager.prototype.validateSegmentation = function (dsl, properties) {
+    SegmentationManager.prototype.validateSegmentation = function (dsl, properties, context) {
         return __awaiter(this, void 0, void 0, function () {
             var _a, _b;
             return __generator(this, function (_c) {
                 switch (_c.label) {
                     case 0:
+                        if (context) {
+                            this.evaluator.context = context;
+                        }
                         // If the DSL contains any campaignVariation node but no webTestingCampaigns was provided, fail immediately.
                         // This covers NOT/OR/AND wrappers too — there is no web testing data to evaluate against.
                         if (this.hasCampaignVariationNode(dsl) && !((_b = (_a = this.evaluator.context) === null || _a === void 0 ? void 0 : _a.getPlatformVariables()) === null || _b === void 0 ? void 0 : _b.webTestingCampaigns)) {
                             return [2 /*return*/, false];
                         }
-                        return [4 /*yield*/, this.evaluator.isSegmentationValid(dsl, properties)];
+                        return [4 /*yield*/, this.evaluator.isSegmentationValid(dsl, properties, context ? context.getCustomAttributes() || {} : undefined, context)];
                     case 1: return [2 /*return*/, _c.sent()];
                 }
             });

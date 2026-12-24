@@ -37,6 +37,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.evaluateRule = void 0;
+var ContextModel_1 = require("../models/user/ContextModel");
 var DataTypeUtil_1 = require("./DataTypeUtil");
 var DecisionUtil_1 = require("./DecisionUtil");
 var NetworkUtil_1 = require("./NetworkUtil");
@@ -74,6 +75,7 @@ var evaluateRule = function (serviceContainer, feature, campaign, context, evalu
                         experimentKey: campaign.getKey(),
                         experimentVariationId: whitelistedObject.variationId,
                     });
+                    (0, ContextModel_1.attachCustomAttributesForPostSegmentation)(context);
                     // Send an impression for the variation shown
                     payload = (0, NetworkUtil_1.getTrackUserPayloadData)(serviceContainer, EventEnum_1.EventEnum.VARIATION_SHOWN, campaign.getId(), whitelistedObject.variation.id, context);
                 }

@@ -14,6 +14,9 @@ export class ContextModel {
         if (context?.customVariables) {
             this.customVariables = context.customVariables;
         }
+        if (context?.customAttributes) {
+            this.customAttributes = context.customAttributes;
+        }
         if (context?.variationTargetingVariables) {
             this.variationTargetingVariables = context.variationTargetingVariables;
         }
@@ -64,6 +67,12 @@ export class ContextModel {
     setCustomVariables(customVariables) {
         this.customVariables = customVariables;
     }
+    getCustomAttributes() {
+        return this.customAttributes;
+    }
+    setCustomAttributes(customAttributes) {
+        this.customAttributes = customAttributes;
+    }
     getVariationTargetingVariables() {
         return this.variationTargetingVariables;
     }
@@ -109,5 +118,23 @@ export class ContextModel {
         // Undefined means the caller omitted consent, which is treated as allowed.
         return this.hasConsented !== false;
     }
+}
+/**
+ * Add every custom attribute key to the context's post-segmentation variables.
+ * @param context ContextModel containing the user context
+ * returns nothing
+ */
+export function attachCustomAttributesForPostSegmentation(context) {
+    const customAttributes = context.getCustomAttributes() || {};
+    if (!Object.keys(customAttributes).length) {
+        return;
+    }
+    const existing = [...(context.getPostSegmentationVariables() || [])];
+    for (const key of Object.keys(customAttributes)) {
+        if (!existing.includes(key)) {
+            existing.push(key);
+        }
+    }
+    context.setPostSegmentationVariables(existing);
 }
 //# sourceMappingURL=ContextModel.js.map
